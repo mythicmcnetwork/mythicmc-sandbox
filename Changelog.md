@@ -1,8 +1,5 @@
-- Every player can now create up to three generated worlds
-- Removed ranks: chat and the tab list show plain names
-- The tab list and sidebar now show the Sandbox credit
-- /find now says a player is outside any sandbox instead of in the hub
-- Added /credits, showing who made Sandbox and where to find its source
+### Changelog (For the 2.0 Update)
+
 - Magic Selection now keeps grass, ferns and half flowers placed on leaves as part of the tree
 - Magic Selection now fails within 5 seconds with a reason, instead of making you wait minutes
 - Regions with Interact turned off now also stop crafting tables, stonecutters, smithing tables, furnaces, chests and campfires
