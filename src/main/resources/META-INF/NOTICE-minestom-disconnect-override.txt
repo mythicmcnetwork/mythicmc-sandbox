@@ -1,0 +1,37 @@
+Sandbox Minestom configuration-disconnect override
+
+Derived from Minestom, https://github.com/Minestom/Minestom
+Artifact: net.minestom:minestom:2026.07.22-26.2
+Source entry: net/minestom/server/network/player/PlayerConnection.java
+The published artifact POM declares Apache License 2.0. The copied source has no
+additional copyright or NOTICE header. The license is included beside this file
+as LICENSE-minestom.txt. Changes below are local Sandbox modifications.
+
+SHA-256 of original source:
+20b0382d549d7fea4e525451d1c0d7a65ce0e11d771c75f2f3b85bcb089becf6
+SHA-256 of upstream sources jar:
+2c8ee680bffc4d4842a4d440658f3e5f7ca84e5678601c193d2fac96eb541391
+SHA-256 of upstream binary jar:
+b4a64f2f33297803ca91f39c95058d7402df99a9b4c3046c4ca7ad73f7ae0851
+
+Exact functional diff (apart from the local attribution header):
+- if (serverState == ConnectionState.PLAY && !player.isRemoved())
++ if (serverState == ConnectionState.PLAY && clientState == ConnectionState.PLAY && !player.isRemoved())
+
+Sending FinishConfiguration advances the server's outbound state to PLAY before
+the client acknowledges configuration. A disconnect in that gap previously
+queued Entity.remove on an unspawned player's scheduler, which cannot tick.
+The added condition retains Minestom's existing direct PlayerDisconnectEvent
+path until the client's inbound state has also reached PLAY. Ordinary PLAY
+disconnects retain their existing entity-scheduler removal and event ordering.
+This override does not change the separate post-acknowledgment/pre-spawn path.
+
+Reproducibility and upgrade requirements:
+- This source is tied to the pinned minestom.version; review it against
+  upstream on every bump.
+- Maven Shade excludes only PlayerConnection.class from net.minestom:minestom;
+  the project's compiled override supplies that single class in the final jar.
+- On a Minestom upgrade, review upstream behavior and remove this override,
+  guard, shade exclusion and notice if upstream includes the correction.
+- Regression coverage: MinestomConfigurationDisconnectTest verifies the real
+  ConnectionManager disconnect path and normal PLAY scheduler behavior.

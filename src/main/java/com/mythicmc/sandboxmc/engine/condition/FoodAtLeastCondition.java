@@ -1,0 +1,44 @@
+package com.mythicmc.sandboxmc.engine.condition;
+
+import com.google.gson.JsonObject;
+import com.mythicmc.sandboxmc.engine.ActionContext;
+import com.mythicmc.sandboxmc.engine.ConditionType;
+import com.mythicmc.sandboxmc.engine.ParamSpec;
+import com.mythicmc.sandboxmc.text.Strings;
+import net.minestom.server.entity.Player;
+import net.minestom.server.item.Material;
+
+import java.util.List;
+
+public final class FoodAtLeastCondition implements ConditionType {
+
+    @Override
+    public String id() {
+        return "food_at_least";
+    }
+
+    @Override
+    public String displayName() {
+        return Strings.text("engine.condition.food-at-least-condition.name");
+    }
+
+    @Override
+    public Material icon() {
+        return Material.BREAD;
+    }
+
+    @Override
+    public List<ParamSpec> params() {
+        return List.of(ParamSpec.intg("food",
+                Strings.text("engine.condition.food-at-least-condition.param.food"), 20));
+    }
+
+    @Override
+    public boolean test(ActionContext ctx, JsonObject params) {
+        Player player = ctx.player();
+        if (player == null) {
+            return false;
+        }
+        return player.getFood() >= Params.intg(params, "food", 20);
+    }
+}

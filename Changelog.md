@@ -1,0 +1,224 @@
+- Every player can now create up to three generated worlds
+- Removed ranks: chat and the tab list show plain names
+- The tab list and sidebar now show the Sandbox credit
+- /find now says a player is outside any sandbox instead of in the hub
+- Added /credits, showing who made Sandbox and where to find its source
+- Magic Selection now keeps grass, ferns and half flowers placed on leaves as part of the tree
+- Magic Selection now fails within 5 seconds with a reason, instead of making you wait minutes
+- Regions with Interact turned off now also stop crafting tables, stonecutters, smithing tables, furnaces, chests and campfires
+- Fixed food put on a campfire disappearing when another item on it finished cooking at the same moment
+- /give now tells you when the player's inventory is full instead of saying the items were given
+- Fixed a chest broken by a guest in a Visitor Mining region keeping its items, so a chest placed there later came back full
+- Region item pickup behaviours no longer fire over and over while you stand on an item with a full inventory
+- The Region Tool now tells you to free a slot when your inventory is full, instead of saying you got it
+- Fixed a //set using pos1 failing when pos1 was in an area nobody had loaded
+- A script that runs too long in one go is now stopped, the same as scripts that run too often
+- In shared worlds, falling sand and gravel, potted flowers and waterlogged blocks now stay after the area reloads, and no longer change protected structures
+- Guests can no longer mine in a Visitor Mining region while the sandbox is moving or unloading
+- The Region Tool's region outlines now only show for players who can edit regions
+- Fixed a rare case where a crash right after donating stars to a sandbox could keep the stars in your balance too
+- Plots with regions can now be moved between servers again
+- Added a chat spam guard: sending messages too fast or repeating the same line now asks you to slow down for a few seconds
+- Fixed the Spanish search title using angle quotes, it now uses plain quotes like the English one
+- Deleting a sandbox now sends everyone inside back to their own sandbox instead of the lobby
+- Pasting a blueprint can now be undone with /undo, like every other build tool
+- Saving, importing and pasting blueprints no longer makes the server stutter while the file is read or written
+- Text saved from the web editor (dialogue, NPC and script text) now goes through the same filter as chat
+- Fixed particle effects with a huge count, size or speed crashing the game of everyone nearby. Every effect now stays within the Particle Studio limits
+- Fixed edited build tool items from a modded client working as real tools. Tools you already had need to be taken again from /build
+- Fixed fills, pastes, undo and blueprints failing halfway through areas nobody had loaded yet, which could leave a build half done with nothing to undo
+- Copy, fill and the other build tools now stop at 4,000,000 blocks per job and tell you, instead of letting one huge job run the server out of memory
+- /give now only reaches players in the same sandbox as you, so items can no longer be handed to someone in another sandbox
+- Added the Region Tool (/regions tool): select an area with left and right click, press F to make it a box, sphere or cylinder, and see a live preview of it and your other regions while you hold it
+- Region priority is now just the order of your /regions list: shift-left or shift-right a region to move it up or down, and the higher one wins where regions overlap. New regions start at the top
+- Removed region colours. Areas that had recoloured grass, sky or water show your sandbox's normal colours again
+- Redesigned the region menu: an overview of the region at the top, and every tile now shows what is set inside it, like its boxes, properties and behaviours
+- Delete buttons in sandbox menus now use a TNT icon
+- Reworked /regions: flags are now Region Properties in six categories (General, Combat, Health, Building, Items, Movement) with clear On, Off and Default values, and your existing regions keep their settings
+- Added region properties for who can enter, damage taken, walk speed, jump strength, gravity and player size, plus an Active switch to turn a whole region off
+- Region behaviours can now react to players getting hit, dying, placing blocks, using blocks, and dropping or picking up items, and the new Cancel Event action can stop any of these
+- Added the Set Region Property action and Region Property condition, so your scripts can change and check a region's properties while the sandbox runs, like opening an arena's PvP when a round starts
+- Region changes now apply to players inside right away instead of on their next step
+- You and your visitors now come back where you last left a sandbox. Owners can turn on Always Spawn At Spawn in /settings to send everyone to the spawn point instead
+- Improved memory use for sandboxes with lots of player heads
+- /settings is now a 6-row page for your sandbox's own settings. Game rules, renaming, icon, category and publishing stay in their own menus (/gamerules and /sandbox)
+- Fixed your inventory and armor rolling back after a server restart
+- Equipping armor now plays its equip sound, like in vanilla
+- Fixed the Sandbox Menu star moving to your offhand or out of its slot with the swap and number keys
+- Every change you make in a menu now confirms in chat: functions, actions, conditions, NPCs, dialogues, holograms, items, stats, GUIs, cinematics, regions, members, game rules, sandbox settings and worlds
+- Removed Build Mode: the build tools now just work in your own sandbox, alongside your own inventory, and /build opens the Build Tools menu
+- Block triggers and region actions skip you while you build in creative, so switch to survival or adventure to test them. Wired buttons and levers now fire in creative too
+- Schedules now confirm in chat when you add, change, switch on or off, or delete one
+- Shift-click a coordinate setting in an action (Set Block, Teleport, NPC Walk To, NPC Wander, Reset Region) to fill it from your /wand selection
+- Added mines: the new Visitor Mining region flag lets visitors dig inside a region
+- Regions can now run actions when a block is broken inside them, for example to pay coins per ore or track how deep a player got
+- Added the Reset Region action: refill a region layer by layer with block patterns like 90%stone,10%coal_ore, lifting everyone inside back to the top
+- Reopened World Generation for Divine and above: create up to 3 of your own worlds with /worlds, build in them, reseed or delete them
+- Improved performance for world generation
+- Added redstone: dust, torches, repeaters, observers, lamps, levers, buttons, pressure plates, pistons and sticky pistons with slime and honey, plus doors, trapdoors and fence gates that open when powered. Owners can switch it off with the new Redstone game rule
+- Added a Block Powered trigger for block triggers: run actions when a wired button, lever or pressure plate is pressed, or when the block receives power
+- Stone buttons now stay pressed for 1 second and wooden buttons for 1.5 seconds, like in vanilla
+- //set, //replace and the block fields of build tools now take WorldEdit patterns: stone,dirt, 50%stone,25%dirt, decimal weights, *oak_log for random states, ##wool for any block in a tag, and hand, offhand or pos1. Tab completion suggests blocks for each entry
+- Crafting tables, stonecutters and smithing tables work, and so do crafting in your inventory and the recipe book
+- Furnaces, blast furnaces and smokers cook, and keep their items and progress when you leave
+- Campfires cook food placed on them
+- Items you pick up now go into your inventory instead of disappearing
+- Added WorldEdit-style shortcuts for the build tools: //wand, //set, //re, //desel, //undo, //redo, //shift, //sphere, //cyl, //pyramid, //walls, //paste, //rotate, //flip and /schem
+- Flipping a clip along Z now reports whether it is flipped correctly
+- Signs, chests and banners that were invisible in older sandboxes show up again
+- Placing a block against fire now puts it where the fire was, like in vanilla
+- Double chests now open as one large chest instead of two small ones, and keep everything you stored in either half
+- The Tools menu now turns pages when there are more tools than fit, and Tools & Commands sits next to Back
+- Sand, gravel, concrete powder and anvils now fall like in vanilla. Turning off Block Updates in your sandbox keeps them floating
+- /undo, /redo and /history work in sandboxes again
+- Added the Helix tool: build spirals and spiral staircases with your own radius, stretch, height, thickness and angle
+- Right click the Spike tool's Rotation setting to cycle back
+- Signs in shared worlds now keep their text
+- Run Command now tells you when it skips a command that is not one of your sandbox's custom commands
+- Heavy sandbox scripts are only stopped after several slow moments in a row, and the owner is told; welcome and daily scripts always run
+- /tp to coordinates works again outside sandboxes
+- Visit stars are now paid once per visitor, even if a sandbox is deleted and made again, and the weekly star grant can no longer pay twice
+- The Build server now lets in only staff and invited builders
+- Fixed the Laser tool, undo and redo placing blocks past the edge of your sandbox
+- Visitors can no longer use /tp to coordinates in someone else's sandbox
+- Importing blueprints by code is now limited to 5 tries a minute, and you can hold up to 200 blueprints imported from other players
+- A sandbox running very heavy scripts can no longer slow down other sandboxes on the same server
+- Run Command in sandbox scripts now only runs your sandbox's own custom commands
+- Blueprint names are now checked by the language filter, and formatting in a blueprint name no longer changes how it shows
+- Messages, titles and scoreboard lines from sandbox scripts are now checked by the language filter after variables are filled in
+- Sandbox chat now blocks the same language that signs and item names already block
+- Every sandbox menu now keeps Close in the same spot, with Back just to its left
+- Redesigned the Sandbox Manager to be calmer and easier to scan: fewer tiles with more space between them, and each category now lists what is inside it. Scoreboard, Cinematics, Regions, Custom Commands and Presets are now in the menu too
+- Added Search to the Sandbox Manager: find any editor or setting by name or by what it does, such as "rename", "fly" or "cutscene", even with a typo
+
+- The lobby's Hollow Tonic now doubles the Sandbox Stars you earn from new visitors to your sandbox while it lasts
+
+- Every sandbox made before the downtime has been upgraded to a 875 x 875 plot for free, as a thank you for waiting
+
+- Improved loading and saving performance for large sandboxes
+- Improved chunk loading when joining sandboxes and moving through them
+
+- Fixed getting pulled back while flying after playing on the build server for a while
+- Magic Selection no longer joins trees to the rock pillars and cliffs they touch
+- Added /tp to the build server, and /gamemode now works the same as in sandboxes
+- Magic Selection is much faster, and tells you straight away when an object is joined to nearby builds instead of making you wait
+- Fixed Magic Selection on big trees: leaves brushing a wall or roof and paths on the ground no longer join the tree to nearby builds
+- Magic Selection now always tells you why it stopped, keeps going if you switch items, and you can right-click to cancel
+- Added /asset save, /asset list and /asset remove on the build server to export normal and Magic Select selections as schematics
+- Fixed Magic Selection spreading through flat display floors into neighboring builds, and preserved snow blocks in selected assets
+- Fixed migrated sign text and sign edits on the standalone build server
+- Expanded the standalone Custom Heads browser from the demo sample to the full available API catalog
+- Added a demo Custom Heads browser, basic gamemode and utility commands, and a per-world Block Updates switch to the standalone Creative Menu
+- Fixed imported trapdoors, doors and fence gates not responding on the standalone build server, and restored buttons and pressure plates
+- Fixed water and lava buckets not placing liquids on the standalone build server; placed liquids stay frozen
+- Made megaworld the main build world, so new builders and returning flat-world players arrive there automatically
+- Added saved build-server warps, searchable location lists, and commands to create and manage your own locations
+- Displays placed with the Axiom mod no longer appear in sandboxes. They are kept safely in your sandbox's save
+- Added Ready-made Buttons for custom GUIs: Close, Back, Menu Link, Teleport Here, Chat Message, Information and Background Pane, already set up and ready to place
+- Right-click an empty slot in the GUI layout editor to drop in a ready-made button straight away
+- Sneak-click a button in the GUI layout editor to move it or swap it with another, or sneak-right-click to copy it into an empty slot
+- Added Fill Empty Slots to custom GUI settings, to put one button such as a background pane in every empty slot
+- Setting a custom GUI's rows now explains what went wrong when the number is invalid, and warns when buttons end up hidden below the last row
+- Improved performance while saving sandboxes, displaying leaderboards, and walking through regions
+- Crowded particle effects now thin out to keep nearby players' connections responsive
+- Leaving a sandbox now cancels its delayed actions, even if you return before they would run
+- Leaving during a cinematic no longer changes your position or gamemode in the next sandbox
+- Reusing a deleted sandbox slot now starts with fresh conversations, functions, schedules and stats
+- Leaving a sandbox now ends its conversations, so old replies cannot affect another sandbox
+- Fixed replies that open another conversation leaving its new choices unusable
+- Putting a block on either end of a gradient now keeps that exact block, instead of swapping it for the closest one the fade knows
+- Gradients can now use light blue and light grey blocks, which were being left out by mistake
+- Gradients now fill the whole row whenever there are enough different blocks between your two colours
+- Fixed the selection box flickering and jumping far away while picking your second corner, and fixed missing edges on very large selections
+- A gradient that doesn't fill its row now shows pale oak wood in the gaps: click one to squeeze another block into the fade, or sneak-click a block to use one fewer
+- Gradients no longer repeat the same block twice: every step of the row is a different block, between four and nine of them depending on how far apart the two colours are
+- Gradients are now built from colours: type a hex colour at each end of the row and the blocks in between are matched to the fade
+- Gradient blocks are now matched on their real texture colour, so a fade passes through many more blocks and actually looks like a fade
+- You can still take an end's colour straight from a block, and still pin any block in the middle yourself
+- Build Mode and the tools you set up on your hotbar now stay as you left them when the server restarts
+- Block Pattern items now say to press F to open their settings
+- Gradients now have a Dithering setting: 100% fades the whole way, lower values tighten the speckled band, 0% gives a hard edge
+- Removed the Teleporter tool
+- Gradient slots now say how much of each block lands there, like "75% Stone, 25% Deepslate"
+- /pattern (or /patterns) now opens the block and pattern picker
+- Fill messages now say what they did and name the pattern, so a gradient fill reads "Flood filled 1,234 blocks with Gradient Stone ➜ Deepslate"
+- Added Gradients: pick a block at each end of a row and the blocks in between fill themselves in, then any tool builds that fade
+- Any block in a gradient can be swapped for one you pick yourself
+- Gradients can run top to bottom, bottom to top, or either way along the other two directions
+- You can name and save your gradients, then pick them again from Choose Pattern on any tool
+- Added the Path Tool: click your way along a route, up to 100 points, and it lays a path through every one
+- The Path Tool shows markers and connecting lines while you pick, so you can see the route before you build it
+- Path Tool paths are flat dirt paths by default, and you can change the blocks, the width and how many blocks tall they are
+- Sneak and left click with the Path Tool to drop the last point you picked
+- Removed the Main Menu star from the Build Mode hotbar; the Sandbox Menu already opens it
+- The Spike Tool now takes the first Build Mode hotbar slot
+- The Sandbox Menu item now glows, and stays in your hotbar while you are in Build Mode
+- Fixed chunks appearing empty or showing the previous edit after a large build operation or undo
+- Fixed the world around you failing to load while a large build operation was running
+- NPCs can now walk: send one to a spot, have it follow a player, wander an area or patrol a route
+- Added a new behaviour trigger that fires when an NPC reaches where it was walking to
+- Fixed Copper Trapdoors not working
+- Fixed Shelfs placing in the wrong direction
+- Added a Limit of 500 NPCs
+- Added a Limit of 5,000 Holograms
+- Migrated Holograms to Text Displays
+- Hologram properties can now be modified
+- Added Paintings and Item Frames
+- Added a shared Limit of 300 Paintings and Item Frames
+- /sandbox now opens a menu showing all of your sandboxes at once
+- Added Managing a sandbox from that menu without having to go there first
+- Moved Rename, Change Icon, Category and Publish out of Settings and into Manage
+- Added Deleting a sandbox to free up the slot
+- Fixed Copper Golem Statues facing away from you when placed
+- Paintings and Item Frames now fall when the block behind them is removed
+- Fixed the Wither painting appearing in place of smaller paintings
+- Fixed Shelves, Banners, Decorated Pots, Shulker Boxes, Copper Golem Statues and other decorations turning invisible after a restart
+- Merged the Guestbook into Sandbox Members, so everyone who visits your sandbox is in one list
+- Sandbox Members now lists visitors as well as members, so trusting someone is picking their head instead of typing their name
+- Added searching for any player by name, even one who has never visited your sandbox
+- Player search now asks for the name on a sign instead of in chat
+- Added filtering Sandbox Members by everyone, members only or visitors only
+- Replaced the ten permission switches with roles: Guest, Builder, Decorator, Creator and Manager
+- Each role now lists exactly what it lets a player do before you hand it over
+- Leaving a player a message moved to their page in Sandbox Members
+- Sandbox Members now shows Last Seen for every player, from "a moment ago" to "30d"
+- The tab globe is now coloured by what each player is to the sandbox they are in: pink for the owner, green for visitors, and their own role colour for members
+- Fixed an error message appearing when using the Filter and Sort buttons in menus, even though they worked
+- Creatures in Create NPC and Change Type are now named the way Minecraft names them, so "ender dragon" is now "Ender Dragon"
+- Fixed the Back button in Create NPC search leaving the menu entirely instead of returning to Create NPC
+- Remove NPC moved to the bottom bar of Edit NPC, so it is in the same place for every NPC
+- Removed Examples while they are rebuilt, since they had fallen behind the rest of the sandbox. Examples you already added to your sandbox stay exactly as they are
+- Removed the Invisible option from Edit NPC. Any NPC you had hidden becomes visible again the next time its sandbox loads
+- NPC Equipment is now one row, and the slot you see is the slot you use. Hold an item and click a slot to put it on the NPC, right click to take it off, or drag across several slots to dress them all at once. You keep your own item
+- The Glowing switch moved into Glow Color, so the outline and its colour are set in one place. Glow Color now reads "OFF!" when the NPC is not glowing, instead of naming a colour you cannot see
+- Fixed the Black glow colour being unreadable in the menu, since black text on a black tooltip is nothing at all. The outline itself is still black
+- Every option in Edit NPC now explains what it does, in the same style as the Creative Menu
+- Added Yaw and Pitch to Edit Location, so you can type which way an NPC or hologram faces instead of nudging it into place
+- NPC messages now sound like the build tools: BLOOP! when one spawns, POOF! when one goes, SCOOP! and PLOP! when you pick one up and set it back down
+- Fixed Glow Color showing a colour code next to the name, like "#0000AADark Blue". It now just says Dark Blue, in that colour
+- Audit Log entries only offer to take you there when there is something to see, like a block edit, an NPC or a hologram. Entries such as changing gamemode or running a command no longer promise a place to visit
+- Added /help (also /wiki): the handful of commands worth knowing, each one clickable, and a link to the wiki at wiki.mythicmc.net for everything else
+- Typing a command that doesn't exist now says so, instead of the server saying nothing at all, and points you at /help and the wiki
+- Holograms and NPCs joined up: the Hologram option is gone from Edit NPC, and a hologram is instead linked to an NPC from the hologram's own menu, or by picking a hologram up and right-clicking an NPC while holding it. Text you already had above an NPC becomes a linked hologram the next time your sandbox loads, and shows up in your Holograms list with everything else
+- Unlinking a hologram, or deleting the NPC it was on, leaves the hologram floating where it was instead of destroying it
+- Holograms linked to a player NPC now sit a little higher above the head, instead of resting on the hat
+- My Sandboxes now says which button does what: Right click to manage this sandbox, Left click to go there, instead of "Click" on both lines
+- /help now opens with a PSST! and a sound, the way every other command answers you
+- A command that doesn't exist now buzzes as well as saying so
+- Holograms attached to a player NPC now float a little higher above the head, instead of resting on the hat
+- Adding, editing and removing a hologram line now answers with a sound and a BLIP!, SCRIBBLE! or PLINK!, the way the build tools answer you
+- Each hologram line has its own note, rising with the line number, so you can hear which line you picked
+- Add Line now stays on screen when a hologram is full and says so, instead of disappearing
+- Renamed the hologram line editor to Hologram Lines, so its title is no longer lowercase "edit lines"
+- The line editor is now only as tall as the hologram, instead of always opening a six-row chest for a two-line hologram
+- Each hologram line now shows its line number and reads what it says on the tile itself
+- Added a preview at the top of the line editor showing the hologram in the order it actually floats
+- Back in the line editor and in Appearance now names where it goes back to
+- Fixed sign text disappearing after a restart, so what you write on a sign now stays and everyone else can read it
+- Only the sandbox owner and members who can build may now write on signs, so a visitor can no longer rewrite yours
+- Hologram lines can now hold a gradient, up to four colours, written as {#ff0000:#00ff00}
+- Hologram lines can now show an item icon inline, written as {icon:diamond_sword}
+- Added a Formatting tile to the hologram line editor listing everything a line can hold
+- Each sandbox now keeps its own inventory, so what you are holding stays in the sandbox you left it in
+- Potion effects, buffs and particles no longer follow you out of a sandbox into another one
+- Visiting someone else's sandbox still leaves your own items untouched and gives them back when you leave

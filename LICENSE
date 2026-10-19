@@ -1,0 +1,37 @@
+MIT License with Attribution Requirement
+
+Copyright (c) 2026 Vicente_1313
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+Attribution. Any server, service or product that runs the Software, or a work
+derived from it, where other people can connect or play, must keep the credit
+"Sandbox by Vicente_1313" visible to its players. At minimum this means:
+  (a) the /credits command (or an equivalent command) stays available to every
+      player and shows the credit and a link to the original source; and
+  (b) the credit is shown to each player at least once, for example in the
+      first-join welcome message.
+The credit may be translated, restyled or moved, but must not be removed,
+hidden, shortened so that the name is lost, or made unreadable. Public pages
+that describe such a server's gamemode (a website, store page or server list
+entry) must also credit "Sandbox by Vicente_1313". Commercial use is allowed.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Third-party code keeps its own license: the creative build suite ported from
+KloonInnovations (MIT), BasicRedstone (MIT) and Minestom (Apache 2.0). Their
+notices are in src/main/resources/META-INF/.

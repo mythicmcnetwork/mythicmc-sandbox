@@ -1,0 +1,17 @@
+Sandbox Minestom item-template override
+
+Derived from Minestom, https://github.com/Minestom/Minestom
+Artifact: net.minestom:minestom:2026.07.22-26.2
+Source entry: net/minestom/server/item/ItemStackTemplate.java
+The published artifact POM declares Apache License 2.0. The license is included beside this file as
+LICENSE-minestom.txt. The interface below is a local Sandbox rewrite.
+
+Change: NETWORK_TYPE writes material, count and DataComponent.PATCH_NETWORK_TYPE of the stack's component
+patch. The pinned build writes the material's resolved default components, which the 26.2 client rejects
+inside recipe displays (the recipe book and furnace, stonecutter and smithing previews).
+
+Upgrade requirements:
+- This source is tied to the pinned Minestom version; review it against upstream on every bump.
+- On a Minestom upgrade, check whether upstream writes the patch; if it does, delete the override, its
+  shade exclusion in pom.xml and this notice.
+- VanillaRecipesTest pins the encoded bytes (no default components added or removed).

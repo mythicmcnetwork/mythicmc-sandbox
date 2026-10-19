@@ -1,0 +1,38 @@
+Sandbox Minestom initial skylight state override
+
+Derived from Minestom, https://github.com/Minestom/Minestom
+Artifact: net.minestom:minestom:2026.07.22-26.2
+Source entry: net/minestom/server/instance/light/SkyLight.java
+The published artifact POM declares Apache License 2.0. The copied source has no
+additional copyright or NOTICE header. See LICENSE-minestom.txt beside this file.
+Changes below are local Sandbox modifications.
+
+SHA-256 of original source:
+766720742060588900ec3c2d791275f51898b4b5cd39c5d09d905f4e83542545
+SHA-256 of upstream sources jar:
+2c8ee680bffc4d4842a4d440658f3e5f7ca84e5678601c193d2fac96eb541391
+SHA-256 of upstream binary jar:
+b4a64f2f33297803ca91f39c95058d7402df99a9b4c3046c4ca7ad73f7ae0851
+
+Exact addition (apart from attribution and BEGIN/END markers):
+    boolean initialFullyLit() {
+        return fullyLit;
+    }
+
+    void restoreInitial(byte[] ownedContent, boolean fullyLit) {
+        this.fullyLit = fullyLit;
+        set(ownedContent);
+    }
+
+No existing method or field changes. These package-private methods expose the
+actual fullyLit flag and restore it before delegating to the existing set method.
+InitialSkyLightState is a new public same-package bridge: it requires SkyLight,
+rejects capture when requiresUpdate is true, and clones restoration bytes once.
+Its caller must enforce settled source state, matching initial geometry, and
+chunk locking. No lighting algorithm, invalidation, propagation or pool changes.
+
+The SHA-256 values above identify the original source and the pinned dependency.
+Maven Shade excludes upstream SkyLight.class so the project supplies one
+unambiguous class. On dependency upgrade, review or remove the override, bridge
+and shade filter.
+Regression coverage: InitialSkyLightStateTest and InitialLightTemplatesTest.

@@ -1,0 +1,22 @@
+/target/
+*.log
+
+# IDE / OS noise.
+.idea/
+.DS_Store
+
+# Runtime state: houses (worlds/), JSON stores (data/) and plot snapshots (backups/), all under
+# SANDBOX_ROOT (start.sh sets `server`). Snapshots are player data and belong in your own backups,
+# never in git.
+/server/
+# Same trees when SANDBOX_ROOT is unset and the server writes beside the repo root.
+/worlds/
+/data/
+/backups/
+
+# Local configuration and secrets.
+.env.local
+.env
+
+# Optional local clone of the upstream Kloon source, for comparing the build/ port.
+/GameServer-Public/
