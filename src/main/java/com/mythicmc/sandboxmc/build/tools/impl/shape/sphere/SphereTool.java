@@ -105,7 +105,7 @@ public class SphereTool extends SnipeWorkTool<SphereToolSettings, Preferences> {
 
     @Override
     public @Nullable ToolSnipe<SphereToolSettings> createSnipe(BuildPlayer player) {
-        return new SphereSnipe(player, this);
+        return new SphereSnipe<>(player, () -> getPlayerBound(player).isAnimatePreview());
     }
 
     public static class Preferences {

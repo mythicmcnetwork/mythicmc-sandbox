@@ -1,8 +1,6 @@
 package com.mythicmc.sandboxmc.build.tools.impl.shape.sphere.snipe;
 
 import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
-import com.mythicmc.sandboxmc.build.tools.impl.shape.sphere.SphereTool;
-import com.mythicmc.sandboxmc.build.tools.impl.shape.sphere.SphereToolSettings;
 import com.mythicmc.sandboxmc.build.tools.snipe.ToolSnipe;
 import com.mythicmc.sandboxmc.build.tools.snipe.quick.SphereDisplay;
 import com.mythicmc.sandboxmc.build.tools.snipe.quick.TargetBlockDisplay;
@@ -11,50 +9,45 @@ import net.minestom.server.color.Color;
 import net.minestom.server.coordinate.BlockVec;
 import net.minestom.server.item.Material;
 
-public class SphereSnipe extends ToolSnipe<SphereToolSettings> {
-    private final SphereTool tool;
+import java.util.function.BooleanSupplier;
 
-    private TargetBlockDisplay targetDisplay;
-    private SphereDisplay sphereDisplay;
-
+/** Sphere and dome preview: the targeted block plus a glass sphere of the tool's radius. */
+public class SphereSnipe<S extends SphereSnipeSettings> extends ToolSnipe<S> {
     private static final Material MATERIAL = Material.BLUE_STAINED_GLASS;
     private static final Color GLOW_COLOR = new Color(0, 0, 255);
 
-    public SphereSnipe(BuildPlayer player, SphereTool tool) {
+    private final BooleanSupplier animate;
+    private TargetBlockDisplay targetDisplay;
+    private SphereDisplay sphereDisplay;
+
+    public SphereSnipe(BuildPlayer player, BooleanSupplier animate) {
         super(player);
-        this.tool = tool;
+        this.animate = animate;
     }
 
     @Override
-    protected void handleTick(BlockVec target, SphereToolSettings settings) {
+    protected void handleTick(BlockVec target, S settings) {
         SnipeVisibility vis = player.getSnipe().getVisibility();
-
         if (targetDisplay == null) {
             targetDisplay = new TargetBlockDisplay(this)
                     .withMaterial(vis.editMat(MATERIAL))
                     .withGlowColor(vis.editGlow(GLOW_COLOR));
             targetDisplay.setInstance(instance);
         }
-
-        if (!vis.isVisible() && sphereDisplay != null) {
-            sphereDisplay.remove();;
-            sphereDisplay = null;
-        }
-
-        if (vis.isVisible()) {
-            if (sphereDisplay == null) {
-                sphereDisplay = new SphereDisplay(instance, getOwner());
+        if (!vis.isVisible()) {
+            if (sphereDisplay != null) {
+                sphereDisplay.remove();
+                sphereDisplay = null;
             }
-
-            double radius = settings.getRadius() + 0.5;
-            boolean odd = settings.isCentered();
-            boolean animate = tool.getPlayerBound(player).isAnimatePreview();
-
-            sphereDisplay
-                    .withMaterial(vis.editMat(MATERIAL))
-                    .withGlowColor(vis.editGlow(GLOW_COLOR))
-                    .update(target, radius, odd, animate);
+            return;
         }
+        if (sphereDisplay == null) {
+            sphereDisplay = new SphereDisplay(instance, getOwner());
+        }
+        sphereDisplay
+                .withMaterial(vis.editMat(MATERIAL))
+                .withGlowColor(vis.editGlow(GLOW_COLOR))
+                .update(target, settings.getRadius() + 0.5, !settings.isEven(), animate.getAsBoolean());
     }
 
     @Override
@@ -63,7 +56,6 @@ public class SphereSnipe extends ToolSnipe<SphereToolSettings> {
             targetDisplay.remove();
             targetDisplay = null;
         }
-
         if (sphereDisplay != null) {
             sphereDisplay.remove();
         }

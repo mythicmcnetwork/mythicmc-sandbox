@@ -17,7 +17,7 @@ import com.mythicmc.sandboxmc.build.tools.generics.ToolSoundCd;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.dome.commands.DomeItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.dome.menu.DomeToolMenu;
-import com.mythicmc.sandboxmc.build.tools.impl.shape.dome.snipe.DomeSnipe;
+import com.mythicmc.sandboxmc.build.tools.impl.shape.sphere.snipe.SphereSnipe;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.dome.work.DomeGenSettings;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.dome.work.DomeWork;
 import com.mythicmc.sandboxmc.build.tools.menus.ItemRef;
@@ -103,7 +103,7 @@ public class DomeTool extends SnipeWorkTool<DomeToolSettings, Preferences> {
 
     @Override
     public @Nullable ToolSnipe<DomeToolSettings> createSnipe(BuildPlayer player) {
-        return new DomeSnipe(player, this);
+        return new SphereSnipe<>(player, () -> getPlayerBound(player).isAnimatePreview());
     }
 
     public static class Preferences {
