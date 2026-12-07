@@ -8,7 +8,7 @@ import com.mythicmc.sandboxmc.house.HouseManager;
 public final class DialoguesCommand extends SandboxCommands.HouseEditorCommand<Dialogue> {
     public DialoguesCommand(Engine engine, HouseManager houses, DialogueStore store) {
         super("npc.dialogue.dialogues-command", "not-owner", houses, store::dialogues,
-                (player, house) -> new DialoguesMenu(engine, houses, store, house, 0).display(player),
+                (player, house) -> new DialoguesMenu(engine, houses, store, house).display(player),
                 (player, house, dialogue) -> new DialogueEditMenu(engine, houses, store, house, dialogue, 0).display(player),
                 "dialogues");
     }

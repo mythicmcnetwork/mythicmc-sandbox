@@ -57,7 +57,7 @@ public final class GuiEditMenu extends ChestMenu {
         reg(15, new TileButton(previewTile(), this::preview));
 
         reg(size.bottomCenter() - 1, new TileButton(backTile(), p -> {
-            new GuisMenu(engine, houses, guis, components, house, 0).display(p);
+            new GuisMenu(engine, houses, guis, components, house).display(p);
         }));
         reg(size.bottomCenter(), new TileButton(closeTile(), Player::closeInventory));
     }
