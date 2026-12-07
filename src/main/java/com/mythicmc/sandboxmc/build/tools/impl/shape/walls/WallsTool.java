@@ -9,16 +9,18 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.walls.commands.WallsItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.walls.menu.WallsToolMenu;
-import com.mythicmc.sandboxmc.build.tools.impl.shape.walls.snipe.WallsSnipe;
+import com.mythicmc.sandboxmc.build.tools.snipe.BoxSnipe;
+import net.minestom.server.item.Material;
+import net.minestom.server.instance.block.Block;
+import net.minestom.server.color.Color;
+import net.minestom.server.collision.BoundingBox;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.walls.work.WallsGenSettings;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.walls.work.WallsWork;
 import com.mythicmc.sandboxmc.build.tools.menus.ItemRef;
@@ -38,19 +40,12 @@ import java.util.List;
 
 import static com.mythicmc.sandboxmc.build.tools.impl.shape.walls.WallsTool.Preferences;
 
-public class WallsTool extends CreativeTool<WallsToolSettings, Preferences> implements SnipeWorkTool<WallsToolSettings> {
+public class WallsTool extends SnipeWorkTool<WallsToolSettings, Preferences> {
     public static final String ICON = "▤";
 
-    private final SnipeWorkHandler<WallsToolSettings, WallsTool> snipeHandler;
 
     public WallsTool() {
-        super(CreativeToolType.WALLS, new ToolDataDef<>(WallsToolSettings::new, WallsToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.walls.walls-tool.job-name"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.WALLS, new ToolDataDef<>(WallsToolSettings::new, WallsToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.walls.walls-tool.job-name"));
     }
 
     @Override
@@ -122,7 +117,9 @@ public class WallsTool extends CreativeTool<WallsToolSettings, Preferences> impl
 
     @Override
     public @Nullable ToolSnipe<WallsToolSettings> createSnipe(BuildPlayer player) {
-        return new WallsSnipe(player, this);
+        return new BoxSnipe<>(player, Material.BROWN_STAINED_GLASS, new Color(255, 170, 0), Block.ORANGE_STAINED_GLASS, new Color(247, 192, 84),
+                (target, s) -> new BoundingBox(s.getWidth(), s.getHeight(), s.getDepth(),
+                        target.asVec().sub(Math.floor(s.getWidth() / 2.0), 0, Math.floor(s.getDepth() / 2.0))));
     }
 
     public static class Preferences implements SnipeVisibilityPref {

@@ -8,12 +8,10 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.build.support.Pitch;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.cylinder.commands.CylinderItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.cylinder.menu.CylinderToolMenu;
@@ -37,22 +35,15 @@ import java.util.List;
 
 import static com.mythicmc.sandboxmc.build.tools.impl.shape.cylinder.CylinderTool.Preferences;
 
-public class CylinderTool extends CreativeTool<CylinderToolSettings, Preferences> implements SnipeWorkTool<CylinderToolSettings> {
+public class CylinderTool extends SnipeWorkTool<CylinderToolSettings, Preferences> {
     public static final String ICON = "⛁";
 
     public static final Color COLOR = new Color(88, 170, 134);
     public static final TextColor TEXT_COLOR = TextColor.color(88, 170, 134);
 
-    private final SnipeWorkHandler<CylinderToolSettings, CylinderTool> snipeHandler;
 
     public CylinderTool() {
-        super(CreativeToolType.CYLINDER, new ToolDataDef<>(CylinderToolSettings::new, CylinderToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.cylinder.cylinder-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.CYLINDER, new ToolDataDef<>(CylinderToolSettings::new, CylinderToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.cylinder.cylinder-tool.job-title"));
     }
 
     @Override

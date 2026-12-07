@@ -9,13 +9,11 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
 import com.mythicmc.sandboxmc.build.tools.generics.ToolSoundCd;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.sphere.commands.SphereItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.sphere.menu.SphereToolMenu;
@@ -38,21 +36,14 @@ import java.util.List;
 
 import static com.mythicmc.sandboxmc.build.tools.impl.shape.sphere.SphereTool.Preferences;
 
-public class SphereTool extends CreativeTool<SphereToolSettings, Preferences> implements SnipeWorkTool<SphereToolSettings> {
+public class SphereTool extends SnipeWorkTool<SphereToolSettings, Preferences> {
     public static final String ICON = "⃝";
     public static final int DEFAULT_RADIUS = 4;
 
-    private final SnipeWorkHandler<SphereToolSettings, SphereTool> snipeHandler;
     private final ToolSoundCd soundCd = new ToolSoundCd();
 
     public SphereTool() {
-        super(CreativeToolType.SPHERE, new ToolDataDef<>(SphereToolSettings::new, SphereToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.sphere.sphere-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.SPHERE, new ToolDataDef<>(SphereToolSettings::new, SphereToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.sphere.sphere-tool.job-title"));
     }
 
     @Override

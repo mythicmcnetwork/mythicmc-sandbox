@@ -9,13 +9,11 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
 import com.mythicmc.sandboxmc.build.tools.generics.ToolSoundCd;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.dome.commands.DomeItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.dome.menu.DomeToolMenu;
@@ -38,21 +36,14 @@ import java.util.List;
 
 import static com.mythicmc.sandboxmc.build.tools.impl.shape.dome.DomeTool.Preferences;
 
-public class DomeTool extends CreativeTool<DomeToolSettings, Preferences> implements SnipeWorkTool<DomeToolSettings> {
+public class DomeTool extends SnipeWorkTool<DomeToolSettings, Preferences> {
     public static final String ICON = "◠";
     public static final int DEFAULT_RADIUS = 5;
 
-    private final SnipeWorkHandler<DomeToolSettings, DomeTool> snipeHandler;
     private final ToolSoundCd soundCd = new ToolSoundCd();
 
     public DomeTool() {
-        super(CreativeToolType.DOME, new ToolDataDef<>(DomeToolSettings::new, DomeToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.dome.dome-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.DOME, new ToolDataDef<>(DomeToolSettings::new, DomeToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.dome.dome-tool.job-title"));
     }
 
     @Override

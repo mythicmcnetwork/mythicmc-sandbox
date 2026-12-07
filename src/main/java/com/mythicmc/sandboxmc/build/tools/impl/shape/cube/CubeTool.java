@@ -9,16 +9,18 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.cube.commands.CubeItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.cube.menu.CubeToolMenu;
-import com.mythicmc.sandboxmc.build.tools.impl.shape.cube.snipe.CubeSnipe;
+import com.mythicmc.sandboxmc.build.tools.snipe.BoxSnipe;
+import net.minestom.server.item.Material;
+import net.minestom.server.instance.block.Block;
+import net.minestom.server.color.Color;
+import net.minestom.server.collision.BoundingBox;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.cube.work.CubeGenSettings;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.cube.work.CubeWork;
 import com.mythicmc.sandboxmc.build.tools.menus.ItemRef;
@@ -39,19 +41,12 @@ import java.util.List;
 
 import static com.mythicmc.sandboxmc.build.tools.impl.shape.cube.CubeTool.Preferences;
 
-public class CubeTool extends CreativeTool<CubeToolSettings, Preferences> implements SnipeWorkTool<CubeToolSettings> {
+public class CubeTool extends SnipeWorkTool<CubeToolSettings, Preferences> {
     public static final String ICON = "⬜";
 
-    private final SnipeWorkHandler<CubeToolSettings, CubeTool> snipeHandler;
 
     public CubeTool() {
-        super(CreativeToolType.CUBE, new ToolDataDef<>(CubeToolSettings::new, CubeToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.cube.cube-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.CUBE, new ToolDataDef<>(CubeToolSettings::new, CubeToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.cube.cube-tool.job-title"));
     }
 
     @Override
@@ -131,7 +126,12 @@ public class CubeTool extends CreativeTool<CubeToolSettings, Preferences> implem
 
     @Override
     public @Nullable ToolSnipe<CubeToolSettings> createSnipe(BuildPlayer player) {
-        return new CubeSnipe(player, this);
+        return new BoxSnipe<>(player, Material.BROWN_STAINED_GLASS, new Color(255, 170, 0), Block.ORANGE_STAINED_GLASS, new Color(247, 192, 84),
+                (target, s) -> {
+                    Vec dimensions = new Vec(s.getWidth(), s.getHeight(), s.getDepth());
+                    return new BoundingBox(dimensions.x(), dimensions.y(), dimensions.z(),
+                            target.asVec().sub(dimensions.mul(0.5).apply(Vec.Operator.FLOOR)));
+                });
     }
 
     public static class Preferences implements SnipeVisibilityPref {
