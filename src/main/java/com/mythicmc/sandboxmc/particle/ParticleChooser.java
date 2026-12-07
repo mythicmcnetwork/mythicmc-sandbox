@@ -1,38 +1,30 @@
 package com.mythicmc.sandboxmc.particle;
 
-import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.SandboxServices;
+import com.mythicmc.sandboxmc.build.menu.CloseButton;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
-import com.mythicmc.sandboxmc.build.menu.CloseButton;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.engine.ActionInstance;
 import com.mythicmc.sandboxmc.engine.preset.PresetLibrary;
 import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.particle.ParticleSpecPicker.Entry;
 import com.mythicmc.sandboxmc.permission.Capability;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.text.Strings;
-import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
-import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * The one place an effect is chosen for a {@code particle} param: a saved particle, a built-in preset, or composed in
- * the Studio. The result goes to {@code onChosen}; Back goes to {@code back}.
- */
+/** Where an effect is chosen for a {@code particle} param: a saved particle, a built-in preset, or the Studio. */
 public final class ParticleChooser extends ChestMenu {
-
-    private static final int SLOT_SAVED = 11;
-    private static final int SLOT_PRESET = 13;
-    private static final int SLOT_CREATE = 15;
+    private static final String K = "particle.particle-chooser.";
 
     private final House house;
     private final ParticleSpec current;
@@ -42,7 +34,7 @@ public final class ParticleChooser extends ChestMenu {
 
     private ParticleChooser(House house, ParticleSpec current, List<Entry> saved,
                             Consumer<ParticleSpec> onChosen, Consumer<Player> back) {
-        super(Strings.text("particle.particle-chooser.title"), ChestSize.FOUR);
+        super(Strings.text(K + "title"), ChestSize.FOUR);
         this.house = house;
         this.current = current;
         this.saved = saved;
@@ -50,58 +42,28 @@ public final class ParticleChooser extends ChestMenu {
         this.back = back;
     }
 
+    /** Also the reopen path: the saved list is recomputed, since the Studio's Save may have added one. */
     public static void open(Player player, House house, ParticleSpec current,
                             Consumer<ParticleSpec> onChosen, Consumer<Player> back) {
         new ParticleChooser(house, current, savedEntries(player, house), onChosen, back).display(player);
     }
 
     private void reopen(Player player) {
-        // Recompute: the Studio's Save may have added one since opening.
-        new ParticleChooser(house, current, savedEntries(player, house), onChosen, back).display(player);
+        open(player, house, current, onChosen, back);
     }
 
     @Override
     protected void registerButtons() {
-        Lore savedLore = new Lore();
-        savedLore.wrap(Strings.text("particle.particle-chooser.saved.lore"));
-        savedLore.addEmpty();
-        savedLore.add(Strings.text("particle.particle-chooser.saved.count", "count", saved.size()));
-        savedLore.addEmpty();
-        savedLore.add(Strings.text("particle.particle-chooser.saved.cta"));
-        reg(SLOT_SAVED, new ClickTile(
-                MenuStack.of(Material.CHEST, MiniText.mm(Strings.text("particle.particle-chooser.saved.name")), savedLore),
-                this::openSaved));
-
-        Lore presetLore = new Lore();
-        presetLore.wrap(Strings.text("particle.particle-chooser.preset.lore"));
-        presetLore.addEmpty();
-        presetLore.add(Strings.text("particle.particle-chooser.preset.cta"));
-        reg(SLOT_PRESET, new ClickTile(
-                MenuStack.of(Material.FIREWORK_STAR, MiniText.mm(Strings.text("particle.particle-chooser.preset.name")), presetLore),
-                this::openPresets));
-
-        Lore createLore = new Lore();
-        createLore.wrap(Strings.text("particle.particle-chooser.create.lore"));
-        createLore.addEmpty();
-        createLore.add(Strings.text("particle.particle-chooser.create.cta"));
-        reg(SLOT_CREATE, new ClickTile(
-                MenuStack.of(Material.BLAZE_ROD, MiniText.mm(Strings.text("particle.particle-chooser.create.name")), createLore),
-                this::createNew));
-
-        reg(size.bottomCenter() - 1, ClickTile.back(Strings.text("particle.particle-chooser.back-label"), back));
+        Lore savedLore = new Lore().wrap(Strings.text(K + "saved.lore")).addEmpty()
+                .add(Strings.text(K + "saved.count", "count", saved.size())).addEmpty().add(Strings.text(K + "saved.cta"));
+        reg(11, new ClickTile(MenuStack.of(Material.CHEST, MiniText.mm(Strings.text(K + "saved.name")), savedLore),
+                p -> new ParticleSpecPicker(Strings.text(K + "open-saved.title"), saved, onChosen, this::reopen).display(p)));
+        reg(13, ClickTile.of(Material.FIREWORK_STAR, K + "preset", p -> new ParticleSpecPicker(
+                Strings.text(K + "open-presets.title"), catalogEntries(), onChosen, this::reopen).display(p)));
+        reg(15, ClickTile.of(Material.BLAZE_ROD, K + "create",
+                p -> ParticleStudioMenu.openForChooser(p, current, onChosen, this::reopen)));
+        reg(size.bottomCenter() - 1, ClickTile.back(Strings.text(K + "back-label"), back));
         reg(size.bottomCenter(), new CloseButton());
-    }
-
-    private void openSaved(Player player) {
-        new ParticleSpecPicker(Strings.text("particle.particle-chooser.open-saved.title"), saved, onChosen, this::reopen).display(player);
-    }
-
-    private void openPresets(Player player) {
-        new ParticleSpecPicker(Strings.text("particle.particle-chooser.open-presets.title"), catalogEntries(), onChosen, this::reopen).display(player);
-    }
-
-    private void createNew(Player player) {
-        ParticleStudioMenu.openForChooser(player, current, onChosen, this::reopen);
     }
 
     private static List<Entry> savedEntries(Player player, House house) {
@@ -110,7 +72,7 @@ public final class ParticleChooser extends ChestMenu {
             for (String name : library.names()) {
                 List<ActionInstance> body = library.get(name);
                 if (ParticleSpecActions.isParticlePreset(body)) {
-                    out.add(new Entry(name, ParticleSpecActions.fromAction(body.get(0))));
+                    out.add(new Entry(name, ParticleSpecActions.fromAction(body.getFirst())));
                 }
             }
         }
@@ -118,24 +80,7 @@ public final class ParticleChooser extends ChestMenu {
     }
 
     private static List<Entry> catalogEntries() {
-        List<Entry> out = new ArrayList<>();
-        for (ParticleEffect effect : ParticleCatalog.effects()) {
-            out.add(new Entry(effect.displayName(), effect.spec().copy()));
-        }
-        return out;
-    }
-
-    @Override
-    public ItemStack renderButton(Player player) {
-        Component name = MiniText.mm(Strings.text("particle.particle-chooser.button.name"));
-
-        Lore lore = new Lore();
-        lore.addEmpty();
-        lore.wrap(Strings.text("particle.particle-chooser.button.lore"));
-        lore.addEmpty();
-        lore.add(Strings.text("particle.particle-chooser.button.cta"));
-
-        return MenuStack.of(Material.FIREWORK_STAR, name, lore);
+        return ParticleCatalog.effects().stream().map(e -> new Entry(e.displayName(), e.spec().copy())).toList();
     }
 
     @Override

@@ -3,155 +3,101 @@ package com.mythicmc.sandboxmc.particle;
 import net.minestom.server.item.Material;
 import net.minestom.server.particle.Particle;
 
+import java.util.Arrays;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * Maps a Particle to a representative item for the particle browser. First hit wins: dust family (redstone), an item
- * with the same key, the explicit table, then a firework star. A bad key degrades to the fallback.
+ * A representative item for a particle in the browser. First hit wins: the dust family (redstone), an item with
+ * the same key, the table, then a firework star.
  */
 public final class ParticleIcons {
 
-    private static final Material FALLBACK = Material.fromKey("minecraft:firework_star");
-    private static final Material DUST = Material.fromKey("minecraft:redstone");
-
-    /** Particle path (no {@code minecraft:}) -> item key. Several particles share an item. */
-    private static final Map<String, String> ICONS = Map.ofEntries(
-            Map.entry("ambient_entity_effect", "minecraft:glass_bottle"),
-            Map.entry("angry_villager", "minecraft:redstone"),
-            Map.entry("ash", "minecraft:gray_dye"),
-            Map.entry("block", "minecraft:grass_block"),
-            Map.entry("block_crumble", "minecraft:grass_block"),
-            Map.entry("block_marker", "minecraft:grass_block"),
-            Map.entry("bubble", "minecraft:water_bucket"),
-            Map.entry("bubble_column_up", "minecraft:water_bucket"),
-            Map.entry("bubble_pop", "minecraft:water_bucket"),
-            Map.entry("campfire_cosy_smoke", "minecraft:campfire"),
-            Map.entry("campfire_signal_smoke", "minecraft:campfire"),
-            Map.entry("cloud", "minecraft:white_wool"),
-            Map.entry("copper_fire_flame", "minecraft:copper_block"),
-            Map.entry("crimson_spore", "minecraft:crimson_roots"),
-            Map.entry("crit", "minecraft:iron_sword"),
-            Map.entry("current_down", "minecraft:water_bucket"),
-            Map.entry("damage_indicator", "minecraft:diamond_sword"),
-            Map.entry("dolphin", "minecraft:prismarine_shard"),
-            Map.entry("dripping_dripstone_lava", "minecraft:pointed_dripstone"),
-            Map.entry("dripping_dripstone_water", "minecraft:pointed_dripstone"),
-            Map.entry("dripping_honey", "minecraft:honey_bottle"),
-            Map.entry("dripping_lava", "minecraft:lava_bucket"),
-            Map.entry("dripping_obsidian_tear", "minecraft:crying_obsidian"),
-            Map.entry("dripping_water", "minecraft:water_bucket"),
-            Map.entry("effect", "minecraft:potion"),
-            Map.entry("egg_crack", "minecraft:egg"),
-            Map.entry("elder_guardian", "minecraft:prismarine_shard"),
-            Map.entry("electric_spark", "minecraft:lightning_rod"),
-            Map.entry("enchant", "minecraft:enchanting_table"),
-            Map.entry("enchanted_hit", "minecraft:diamond_sword"),
-            Map.entry("entity_effect", "minecraft:potion"),
-            Map.entry("explosion", "minecraft:tnt"),
-            Map.entry("explosion_emitter", "minecraft:tnt"),
-            Map.entry("falling_dripstone_lava", "minecraft:pointed_dripstone"),
-            Map.entry("falling_dripstone_water", "minecraft:pointed_dripstone"),
-            Map.entry("falling_dust", "minecraft:sand"),
-            Map.entry("falling_honey", "minecraft:honey_bottle"),
-            Map.entry("falling_lava", "minecraft:lava_bucket"),
-            Map.entry("falling_nectar", "minecraft:honey_bottle"),
-            Map.entry("falling_obsidian_tear", "minecraft:crying_obsidian"),
-            Map.entry("falling_spore_blossom", "minecraft:spore_blossom"),
-            Map.entry("falling_water", "minecraft:water_bucket"),
-            Map.entry("firefly", "minecraft:glow_berries"),
-            Map.entry("firework", "minecraft:firework_rocket"),
-            Map.entry("fishing", "minecraft:fishing_rod"),
-            Map.entry("flame", "minecraft:blaze_powder"),
-            Map.entry("flash", "minecraft:glowstone_dust"),
-            Map.entry("glow", "minecraft:glow_ink_sac"),
-            Map.entry("glow_squid_ink", "minecraft:glow_ink_sac"),
-            Map.entry("gust", "minecraft:wind_charge"),
-            Map.entry("gust_emitter_large", "minecraft:wind_charge"),
-            Map.entry("gust_emitter_small", "minecraft:wind_charge"),
-            Map.entry("happy_villager", "minecraft:emerald"),
-            Map.entry("heart", "minecraft:poppy"),
-            Map.entry("infested", "minecraft:cobweb"),
-            Map.entry("instant_effect", "minecraft:splash_potion"),
-            Map.entry("item", "minecraft:apple"),
-            Map.entry("item_cobweb", "minecraft:cobweb"),
-            Map.entry("item_slime", "minecraft:slime_ball"),
-            Map.entry("item_snowball", "minecraft:snowball"),
-            Map.entry("landing_honey", "minecraft:honey_bottle"),
-            Map.entry("landing_lava", "minecraft:lava_bucket"),
-            Map.entry("landing_obsidian_tear", "minecraft:crying_obsidian"),
-            Map.entry("large_smoke", "minecraft:campfire"),
-            Map.entry("lava", "minecraft:magma_cream"),
-            Map.entry("nautilus", "minecraft:nautilus_shell"),
-            Map.entry("note", "minecraft:note_block"),
-            Map.entry("ominous_spawning", "minecraft:ominous_bottle"),
-            Map.entry("pause_mob_growth", "minecraft:wheat"),
-            Map.entry("poof", "minecraft:gunpowder"),
-            Map.entry("portal", "minecraft:ender_pearl"),
-            Map.entry("raid_omen", "minecraft:ominous_bottle"),
-            Map.entry("rain", "minecraft:water_bucket"),
-            Map.entry("reset_mob_growth", "minecraft:wheat_seeds"),
-            Map.entry("reverse_portal", "minecraft:ender_pearl"),
-            Map.entry("scrape", "minecraft:copper_ingot"),
-            Map.entry("sculk_charge", "minecraft:sculk"),
-            Map.entry("sculk_charge_pop", "minecraft:sculk"),
-            Map.entry("sculk_soul", "minecraft:sculk"),
-            Map.entry("shriek", "minecraft:sculk_shrieker"),
-            Map.entry("small_flame", "minecraft:blaze_powder"),
-            Map.entry("small_gust", "minecraft:wind_charge"),
-            Map.entry("smoke", "minecraft:campfire"),
-            Map.entry("sneeze", "minecraft:bamboo"),
-            Map.entry("snowflake", "minecraft:snowball"),
-            Map.entry("sonic_boom", "minecraft:echo_shard"),
-            Map.entry("soul", "minecraft:soul_sand"),
-            Map.entry("soul_fire_flame", "minecraft:soul_campfire"),
-            Map.entry("spit", "minecraft:llama_spawn_egg"),
-            Map.entry("splash", "minecraft:water_bucket"),
-            Map.entry("spore_blossom_air", "minecraft:spore_blossom"),
-            Map.entry("squid_ink", "minecraft:ink_sac"),
-            Map.entry("sweep_attack", "minecraft:iron_sword"),
-            Map.entry("tinted_leaves", "minecraft:oak_leaves"),
-            Map.entry("trail", "minecraft:firework_star"),
-            Map.entry("trial_omen", "minecraft:ominous_bottle"),
-            Map.entry("trial_spawner_detection", "minecraft:trial_spawner"),
-            Map.entry("trial_spawner_detection_ominous", "minecraft:trial_spawner"),
-            Map.entry("underwater", "minecraft:water_bucket"),
-            Map.entry("vault_connection", "minecraft:vault"),
-            Map.entry("vibration", "minecraft:sculk_sensor"),
-            Map.entry("warped_spore", "minecraft:warped_roots"),
-            Map.entry("wax_off", "minecraft:honeycomb"),
-            Map.entry("wax_on", "minecraft:honeycomb"),
-            Map.entry("white_ash", "minecraft:bone_meal"),
-            Map.entry("white_smoke", "minecraft:campfire"),
-            Map.entry("witch", "minecraft:potion"));
+    /** Particle path (no {@code minecraft:}) to item. */
+    private static final Map<String, Material> ICONS = Stream.of(
+            group("apple", "item"),
+            group("bamboo", "sneeze"),
+            group("blaze_powder", "flame", "small_flame"),
+            group("bone_meal", "white_ash"),
+            group("campfire", "campfire_cosy_smoke", "campfire_signal_smoke", "large_smoke", "smoke", "white_smoke"),
+            group("cobweb", "infested", "item_cobweb"),
+            group("copper_block", "copper_fire_flame"),
+            group("copper_ingot", "scrape"),
+            group("crimson_roots", "crimson_spore"),
+            group("crying_obsidian", "dripping_obsidian_tear", "falling_obsidian_tear", "landing_obsidian_tear"),
+            group("diamond_sword", "damage_indicator", "enchanted_hit"),
+            group("echo_shard", "sonic_boom"),
+            group("egg", "egg_crack"),
+            group("emerald", "happy_villager"),
+            group("enchanting_table", "enchant"),
+            group("ender_pearl", "portal", "reverse_portal"),
+            group("firework_rocket", "firework"),
+            group("firework_star", "trail"),
+            group("fishing_rod", "fishing"),
+            group("glass_bottle", "ambient_entity_effect"),
+            group("glow_berries", "firefly"),
+            group("glow_ink_sac", "glow", "glow_squid_ink"),
+            group("glowstone_dust", "flash"),
+            group("grass_block", "block", "block_crumble", "block_marker"),
+            group("gray_dye", "ash"),
+            group("gunpowder", "poof"),
+            group("honey_bottle", "dripping_honey", "falling_honey", "falling_nectar", "landing_honey"),
+            group("honeycomb", "wax_off", "wax_on"),
+            group("ink_sac", "squid_ink"),
+            group("iron_sword", "crit", "sweep_attack"),
+            group("lava_bucket", "dripping_lava", "falling_lava", "landing_lava"),
+            group("lightning_rod", "electric_spark"),
+            group("llama_spawn_egg", "spit"),
+            group("magma_cream", "lava"),
+            group("nautilus_shell", "nautilus"),
+            group("note_block", "note"),
+            group("oak_leaves", "tinted_leaves"),
+            group("ominous_bottle", "ominous_spawning", "raid_omen", "trial_omen"),
+            group("pointed_dripstone", "dripping_dripstone_lava", "dripping_dripstone_water", "falling_dripstone_lava", "falling_dripstone_water"),
+            group("poppy", "heart"),
+            group("potion", "effect", "entity_effect", "witch"),
+            group("prismarine_shard", "dolphin", "elder_guardian"),
+            group("redstone", "angry_villager"),
+            group("sand", "falling_dust"),
+            group("sculk", "sculk_charge", "sculk_charge_pop", "sculk_soul"),
+            group("sculk_sensor", "vibration"),
+            group("sculk_shrieker", "shriek"),
+            group("slime_ball", "item_slime"),
+            group("snowball", "item_snowball", "snowflake"),
+            group("soul_campfire", "soul_fire_flame"),
+            group("soul_sand", "soul"),
+            group("splash_potion", "instant_effect"),
+            group("spore_blossom", "falling_spore_blossom", "spore_blossom_air"),
+            group("tnt", "explosion", "explosion_emitter"),
+            group("trial_spawner", "trial_spawner_detection", "trial_spawner_detection_ominous"),
+            group("vault", "vault_connection"),
+            group("warped_roots", "warped_spore"),
+            group("water_bucket", "bubble", "bubble_column_up", "bubble_pop", "current_down", "dripping_water", "falling_water", "rain", "splash", "underwater"),
+            group("wheat", "pause_mob_growth"),
+            group("wheat_seeds", "reset_mob_growth"),
+            group("white_wool", "cloud"),
+            group("wind_charge", "gust", "gust_emitter_large", "gust_emitter_small", "small_gust"))
+            .flatMap(entry -> entry).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
     private ParticleIcons() {
     }
 
+    private static Stream<Map.Entry<String, Material>> group(String item, String... particles) {
+        Material material = Material.fromKey("minecraft:" + item);
+        return Arrays.stream(particles).map(particle -> Map.entry(particle, material));
+    }
+
     public static Material iconFor(Particle particle) {
-        return particle == null ? FALLBACK : iconFor(particle.key().asString());
+        return iconFor(particle.key().asString());
     }
 
     public static Material iconFor(String key) {
-        if (key == null) {
-            return FALLBACK;
-        }
-        int colon = key.indexOf(':');
-        String path = colon >= 0 ? key.substring(colon + 1) : key;
-
+        String path = key.substring(key.indexOf(':') + 1);
         if (path.startsWith("dust")) {
-            return DUST;
+            return Material.REDSTONE;
         }
         Material same = Material.fromKey(key);
-        if (same != null) {
-            return same;
-        }
-        String iconKey = ICONS.get(path);
-        if (iconKey != null) {
-            Material mapped = Material.fromKey(iconKey);
-            if (mapped != null) {
-                return mapped;
-            }
-        }
-        return FALLBACK;
+        return same != null ? same : ICONS.getOrDefault(path, Material.FIREWORK_STAR);
     }
 }
