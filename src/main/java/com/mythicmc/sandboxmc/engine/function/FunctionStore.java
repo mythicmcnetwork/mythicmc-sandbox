@@ -7,6 +7,8 @@ import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.util.HouseJsonStore;
 import com.mythicmc.sandboxmc.util.HouseDataArchive;
 
+import net.minestom.server.item.Material;
+
 import java.lang.reflect.Type;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -44,9 +46,13 @@ public final class FunctionStore {
         files.get(house);
     }
 
+    /** The house's functions as a library; functions persist on flush and shutdown, not per edit. */
+    private PresetLibrary library(House house) {
+        return new PresetLibrary("functions", Material.WRITABLE_BOOK, () -> files.get(house), files, () -> {});
+    }
+
     public List<ActionInstance> get(House house, String name) {
-        Map<String, List<ActionInstance>> m = files.get(house);
-        return m == null ? null : m.get(name);
+        return library(house).get(name);
     }
 
     /**
@@ -71,43 +77,29 @@ public final class FunctionStore {
     }
 
     public List<ActionInstance> create(House house, String name) {
-        synchronized (files) {
-            Map<String, List<ActionInstance>> m = files.get(house);
-            return m == null ? null : m.computeIfAbsent(name, k -> new ArrayList<>());
-        }
+        return library(house).create(name);
     }
 
     public boolean exists(House house, String name) {
-        Map<String, List<ActionInstance>> m = files.get(house);
-        return m != null && m.containsKey(name);
+        return library(house).exists(name);
     }
 
     public void delete(House house, String name) {
-        synchronized (files) {
-            Map<String, List<ActionInstance>> m = files.get(house);
-            if (m != null) {
-                m.remove(name);
-            }
-        }
+        library(house).delete(name);
     }
 
     /** True on success; no-op if the source is missing, the names match, or newName is taken. */
     public boolean rename(House house, String oldName, String newName) {
-        synchronized (files) {
-            return PresetLibrary.rename(files.get(house), oldName, newName);
-        }
+        return library(house).rename(oldName, newName);
     }
 
     /** Deep copy appended at the end; no-op if the source is missing or newName is blank or taken. */
     public boolean duplicate(House house, String name, String newName) {
-        synchronized (files) {
-            return PresetLibrary.duplicate(files.get(house), name, newName);
-        }
+        return library(house).duplicate(name, newName);
     }
 
     public Collection<String> names(House house) {
-        Map<String, List<ActionInstance>> m = files.get(house);
-        return m == null ? List.of() : new ArrayList<>(m.keySet());
+        return library(house).names();
     }
 
     public void save(House house) {

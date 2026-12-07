@@ -23,7 +23,7 @@ public final class PresetLibrary {
     private final Object lock;
     private final Runnable save;
 
-    PresetLibrary(String label, Material icon, Supplier<Map<String, List<ActionInstance>>> map, Object lock,
+    public PresetLibrary(String label, Material icon, Supplier<Map<String, List<ActionInstance>>> map, Object lock,
                   Runnable save) {
         this.label = label;
         this.icon = icon;
@@ -69,42 +69,32 @@ public final class PresetLibrary {
         save();
     }
 
-    public boolean rename(String from, String to) {
-        boolean ok;
-        synchronized (lock) {
-            ok = rename(map.get(), from, to);
-        }
-        if (ok) save();
-        return ok;
-    }
-
-    public boolean duplicate(String from, String to) {
-        boolean ok;
-        synchronized (lock) {
-            ok = duplicate(map.get(), from, to);
-        }
-        if (ok) save();
-        return ok;
-    }
-
     /** Renames in place keeping the order; false if the source is missing, the names match, or the target is taken. */
-    public static boolean rename(Map<String, List<ActionInstance>> m, String from, String to) {
-        if (m == null || to == null || from.equals(to) || !m.containsKey(from) || m.containsKey(to)) {
-            return false;
+    public boolean rename(String from, String to) {
+        synchronized (lock) {
+            Map<String, List<ActionInstance>> m = map.get();
+            if (m == null || to == null || from.equals(to) || !m.containsKey(from) || m.containsKey(to)) {
+                return false;
+            }
+            Map<String, List<ActionInstance>> rebuilt = new LinkedHashMap<>();
+            m.forEach((name, body) -> rebuilt.put(name.equals(from) ? to : name, body));
+            m.clear();
+            m.putAll(rebuilt);
         }
-        Map<String, List<ActionInstance>> rebuilt = new LinkedHashMap<>();
-        m.forEach((name, body) -> rebuilt.put(name.equals(from) ? to : name, body));
-        m.clear();
-        m.putAll(rebuilt);
+        save();
         return true;
     }
 
     /** Appends a deep copy; false if the source is missing or the target is blank or taken. */
-    public static boolean duplicate(Map<String, List<ActionInstance>> m, String from, String to) {
-        if (m == null || to == null || to.isEmpty() || !m.containsKey(from) || m.containsKey(to)) {
-            return false;
+    public boolean duplicate(String from, String to) {
+        synchronized (lock) {
+            Map<String, List<ActionInstance>> m = map.get();
+            if (m == null || to == null || to.isEmpty() || !m.containsKey(from) || m.containsKey(to)) {
+                return false;
+            }
+            m.put(to, Presets.deepCopy(m.get(from)));
         }
-        m.put(to, Presets.deepCopy(m.get(from)));
+        save();
         return true;
     }
 }
