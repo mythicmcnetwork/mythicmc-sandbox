@@ -31,13 +31,15 @@ import java.util.function.Consumer;
  */
 public final class BehaviourMenu extends ChestMenu {
 
+    private static final String K = "engine.behaviour.behaviour-menu.";
+
     private final Engine engine;
     private final House house;
     private final Behaviour behaviour;
     private final Consumer<Player> back;
 
     public BehaviourMenu(Engine engine, House house, Behaviour behaviour, Consumer<Player> back) {
-        super(Strings.text("engine.behaviour.behaviour-menu.name"), ChestSize.FOUR);
+        super(text("name"), ChestSize.FOUR);
         this.engine = engine;
         this.house = house;
         this.behaviour = behaviour;
@@ -56,13 +58,15 @@ public final class BehaviourMenu extends ChestMenu {
     protected void registerButtons() {
         reg(10, new MenuButton(this::renderTrigger, (p, c) -> openTrigger(p)));
         reg(12, new MenuButton(this::renderConditions, (p, c) -> openConditions(p)));
-        reg(14, new MenuButton(this::renderOnPass, (p, c) -> openOnPass(p)));
-        reg(16, new MenuButton(this::renderOnFail, (p, c) -> openOnFail(p)));
+        reg(14, new MenuButton(() -> renderList(Material.LIME_DYE, "render-on-pass", behaviour.onPass.size()),
+                (p, c) -> openOnPass(p)));
+        reg(16, new MenuButton(() -> renderList(Material.RED_DYE, "render-on-fail", behaviour.onFail.size()),
+                (p, c) -> openOnFail(p)));
 
-        reg(size.bottomCenter() - 1, new MenuButton(this::renderBack, (p, c) -> {
-            back.accept(p);
-        }));
-        reg(size.bottomCenter(), new MenuButton(this::renderClose, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter() - 1, new MenuButton(() -> MenuButton.plain(Material.ARROW, K + "render-back"),
+                (p, c) -> back.accept(p)));
+        reg(size.bottomCenter(), new MenuButton(() -> MenuButton.plain(Material.BARRIER, K + "render-close"),
+                (p, c) -> p.closeInventory()));
     }
 
     private TriggerType trigger() {
@@ -73,7 +77,7 @@ public final class BehaviourMenu extends ChestMenu {
         TriggerType trigger = trigger();
         return trigger != null ? trigger.displayName()
                 : (behaviour.trigger != null ? behaviour.trigger.typeId
-                        : Strings.text("engine.behaviour.behaviour-menu.trigger-none"));
+                        : text("trigger-none"));
     }
 
     private ItemStack renderTrigger() {
@@ -81,12 +85,12 @@ public final class BehaviourMenu extends ChestMenu {
         Material icon = trigger != null ? trigger.icon() : Material.BARRIER;
         int triggerParams = trigger != null ? trigger.params().size() : 0;
         Lore lore = new Lore();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-trigger.description"));
+        lore.add(text("render-trigger.description"));
         lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-trigger.settings", "count", triggerParams));
+        lore.add(text("render-trigger.settings", "count", triggerParams));
         lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.click-configure"));
-        return MenuStack.of(icon, MiniText.mm(Strings.text("engine.behaviour.behaviour-menu.render-trigger.name",
+        lore.add(text("click-configure"));
+        return MenuStack.of(icon, MiniText.mm(text("render-trigger.name",
                 "trigger", triggerName())), lore);
     }
 
@@ -98,78 +102,58 @@ public final class BehaviourMenu extends ChestMenu {
             return;
         }
         ParamListMenu.open(player, engine, house, trigger, behaviour.trigger.params,
-                Strings.text("engine.behaviour.behaviour-menu.title.trigger", "trigger", triggerName()),
+                text("title.trigger", "trigger", triggerName()),
                 null, this::reopen);
     }
 
     private ItemStack renderConditions() {
         String matchMode = behaviour.match == MatchMode.ALL
-                ? Strings.text("engine.behaviour.behaviour-menu.match-mode.all")
-                : Strings.text("engine.behaviour.behaviour-menu.match-mode.any");
+                ? text("match-mode.all")
+                : text("match-mode.any");
         Lore lore = new Lore();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-conditions.description"));
+        lore.add(text("render-conditions.description"));
         lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-conditions.count",
+        lore.add(text("render-conditions.count",
                 "count", behaviour.conditions.size()));
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-conditions.match", "mode", matchMode));
+        lore.add(text("render-conditions.match", "mode", matchMode));
         lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.click-edit"));
-        return MenuStack.of(Material.COMPARATOR, MiniText.mm(Strings.text(
-                "engine.behaviour.behaviour-menu.render-conditions.name")), lore);
+        lore.add(text("click-edit"));
+        return MenuStack.of(Material.COMPARATOR, MiniText.mm(text("render-conditions.name")), lore);
     }
 
     private void openConditions(Player player) {
-        new ConditionListEditor(engine, house, Strings.text("engine.behaviour.behaviour-menu.title.conditions"),
+        new ConditionListEditor(engine, house, text("title.conditions"),
                 behaviour.conditions,
                 () -> behaviour.match, m -> behaviour.match = m, 0, this::reopen).open(player);
     }
 
-    private ItemStack renderOnPass() {
+    /** An action list tile: description, count, edit hint. */
+    private static ItemStack renderList(Material icon, String key, int count) {
         Lore lore = new Lore();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-on-pass.description"));
+        lore.add(text(key + ".description"));
         lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-on-pass.count",
-                "count", behaviour.onPass.size()));
+        lore.add(text(key + ".count", "count", count));
         lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.click-edit"));
-        return MenuStack.of(Material.LIME_DYE, MiniText.mm(Strings.text(
-                "engine.behaviour.behaviour-menu.render-on-pass.name")), lore);
+        lore.add(text("click-edit"));
+        return MenuStack.of(icon, MiniText.mm(text(key + ".name")), lore);
     }
 
     private void openOnPass(Player player) {
-        new ActionListEditor(engine, house, Strings.text("engine.behaviour.behaviour-menu.title.on-pass"),
+        new ActionListEditor(engine, house, text("title.on-pass"),
                 behaviour.onPass, 0, this::reopen).open(player);
     }
 
-    private ItemStack renderOnFail() {
-        Lore lore = new Lore();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-on-fail.description"));
-        lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.render-on-fail.count",
-                "count", behaviour.onFail.size()));
-        lore.addEmpty();
-        lore.add(Strings.text("engine.behaviour.behaviour-menu.click-edit"));
-        return MenuStack.of(Material.RED_DYE, MiniText.mm(Strings.text(
-                "engine.behaviour.behaviour-menu.render-on-fail.name")), lore);
-    }
-
     private void openOnFail(Player player) {
-        new ActionListEditor(engine, house, Strings.text("engine.behaviour.behaviour-menu.title.on-fail"),
+        new ActionListEditor(engine, house, text("title.on-fail"),
                 behaviour.onFail, 0, this::reopen).open(player);
-    }
-
-    private ItemStack renderBack() {
-        return MenuStack.of(Material.ARROW, MiniText.mm(Strings.text(
-                "engine.behaviour.behaviour-menu.render-back.name")), new Lore());
-    }
-
-    private ItemStack renderClose() {
-        return MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text(
-                "engine.behaviour.behaviour-menu.render-close.name")), new Lore());
     }
 
     @Override
     protected MenuGate gate() {
         return Gates.of(Capability.SCRIPTING);
+    }
+
+    private static String text(String key, Object... fills) {
+        return Strings.text(K + key, fills);
     }
 }

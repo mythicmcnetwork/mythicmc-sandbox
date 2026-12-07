@@ -39,6 +39,11 @@ public record MenuButton(Supplier<ItemStack> render, BiConsumer<Player, ButtonCl
         return card(icon, name, new Lore(), key, clicks);
     }
 
+    /** A card named by key.name. */
+    public static ItemStack tile(Material icon, String key, String... clicks) {
+        return card(icon, Strings.text(key + ".name"), new Lore(), key, clicks);
+    }
+
     /** A tile with only the name at key.name. */
     public static ItemStack plain(Material icon, String key) {
         return MenuStack.of(icon, MiniText.mm(Strings.text(key + ".name")), new Lore());

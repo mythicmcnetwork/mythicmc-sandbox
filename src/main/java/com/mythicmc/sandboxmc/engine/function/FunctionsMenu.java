@@ -113,8 +113,7 @@ public final class FunctionsMenu extends ChestMenu {
     }
 
     private ItemStack renderCreate() {
-        return MenuButton.card(Material.LIME_DYE, Strings.text("engine.function.functions-menu.create.name"),
-                "engine.function.functions-menu.create", "cta", "cta-template");
+        return MenuButton.tile(Material.LIME_DYE, "engine.function.functions-menu.create", "cta", "cta-template");
     }
 
     private void onCreateClick(Player player, ButtonClick click) {
@@ -126,8 +125,7 @@ public final class FunctionsMenu extends ChestMenu {
     }
 
     private ItemStack renderPresetLibrary() {
-        return MenuButton.card(Material.BUNDLE, Strings.text("engine.function.functions-menu.preset-library.name"),
-                "engine.function.functions-menu.preset-library", "cta");
+        return MenuButton.tile(Material.BUNDLE, "engine.function.functions-menu.preset-library", "cta");
     }
 
     private void promptCreate(Player player) {

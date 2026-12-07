@@ -44,8 +44,10 @@ public final class ActionListEditor extends ListEditor<ActionInstance, ActionTyp
 
     @Override
     void registerExtras() {
-        reg(50, new MenuButton(() -> button(Material.BUNDLE, PRESET, "render-insert-preset"), (p, c) -> openInsertPreset(p)));
-        reg(51, new MenuButton(() -> button(Material.BUNDLE, PRESET, "render-save-as-preset"), (p, c) -> openSaveAsPreset(p)));
+        reg(50, new MenuButton(() -> button(Material.BUNDLE, PRESET, "render-insert-preset"),
+                (p, c) -> openInsertPreset(p)));
+        reg(51, new MenuButton(() -> button(Material.BUNDLE, PRESET, "render-save-as-preset"),
+                (p, c) -> openSaveAsPreset(p)));
     }
 
     private void openInsertPreset(Player player) {

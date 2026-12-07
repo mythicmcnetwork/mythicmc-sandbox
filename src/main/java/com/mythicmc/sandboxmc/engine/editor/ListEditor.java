@@ -104,9 +104,12 @@ abstract sealed class ListEditor<I, T extends EngineType> extends ChestMenu perm
     @Override
     protected void registerButtons() {
         menuList.distribute(new ArrayList<>(list), this::reg);
-        reg(size.bottomCenter() - 2, new MenuButton(() -> button(Material.LIME_DYE, "render-add"), (p, c) -> openPicker(p)));
-        reg(size.bottomCenter() - 1, new MenuButton(() -> plain(Material.ARROW, "render-back"), (p, c) -> back.accept(p)));
-        reg(size.bottomCenter(), new MenuButton(() -> plain(Material.BARRIER, "render-close"), (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter() - 2, new MenuButton(() -> button(Material.LIME_DYE, "render-add"),
+                (p, c) -> openPicker(p)));
+        reg(size.bottomCenter() - 1, new MenuButton(() -> plain(Material.ARROW, "render-back"),
+                (p, c) -> back.accept(p)));
+        reg(size.bottomCenter(), new MenuButton(() -> plain(Material.BARRIER, "render-close"),
+                (p, c) -> p.closeInventory()));
         registerExtras();
     }
 

@@ -78,9 +78,7 @@ public final class PickerMenu<E> extends ChestMenu {
     @Override
     protected void registerButtons() {
         list.distribute(new ArrayList<>(items), this::reg);
-        reg(size.bottomCenter(), new MenuButton(this::renderBack, (p, c) -> {
-            back.accept(p);
-        }));
+        reg(size.bottomCenter(), new MenuButton(this::renderBack, (p, c) -> back.accept(p)));
     }
 
     private ItemStack render(E value) {

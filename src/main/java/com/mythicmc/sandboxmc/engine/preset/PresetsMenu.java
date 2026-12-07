@@ -116,8 +116,7 @@ public final class PresetsMenu extends ChestMenu {
     }
 
     private ItemStack renderCreate() {
-        return MenuButton.card(Material.LIME_DYE, Strings.text("engine.preset.presets-menu.create.name"),
-                "engine.preset.presets-menu.create", "cta");
+        return MenuButton.tile(Material.LIME_DYE, "engine.preset.presets-menu.create", "cta");
     }
 
     private ItemStack tabItem(boolean switchable) {
