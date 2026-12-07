@@ -77,8 +77,7 @@ public final class PresetsMenu extends ChestMenu {
 
     @Override
     protected void registerButtons() {
-        List<String> names = libraries.isEmpty() ? List.of() : new ArrayList<>(active().names());
-        list.distribute(new ArrayList<>(names), this::reg);
+        list.distribute(libraries.isEmpty() ? new ArrayList<>() : new ArrayList<>(active().names()), this::reg);
 
         reg(size.bottomCenter() - 2, new MenuButton(this::renderCreate, (p, c) -> promptCreate(p)));
 
@@ -90,9 +89,8 @@ public final class PresetsMenu extends ChestMenu {
         }
 
         if (back != null) {
-            reg(size.bottomCenter() - 1, new MenuButton(this::renderBack, (p, c) -> {
-                back.accept(p);
-            }));
+            reg(size.bottomCenter() - 1, new MenuButton(() -> MenuButton.plain(Material.ARROW, "engine.preset.presets-menu.back"),
+                    (p, c) -> back.accept(p)));
         }
         reg(size.bottomCenter(), new com.mythicmc.sandboxmc.build.menu.CloseButton());
     }
@@ -118,13 +116,8 @@ public final class PresetsMenu extends ChestMenu {
     }
 
     private ItemStack renderCreate() {
-        Lore lore = new Lore();
-        for (String line : Strings.lines("engine.preset.presets-menu.create.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("engine.preset.presets-menu.create.cta"));
-        return MenuStack.of(Material.LIME_DYE, MiniText.mm(Strings.text("engine.preset.presets-menu.create.name")), lore);
+        return MenuButton.card(Material.LIME_DYE, Strings.text("engine.preset.presets-menu.create.name"),
+                "engine.preset.presets-menu.create", "cta");
     }
 
     private ItemStack tabItem(boolean switchable) {
@@ -136,10 +129,6 @@ public final class PresetsMenu extends ChestMenu {
         }
         return MenuStack.of(active().icon(), MiniText.mm("<" + NAME + ">"
                 + Strings.text("engine.preset.presets-menu.tab.name", "library", capitalize(active().label()))), lore);
-    }
-
-    private ItemStack renderBack() {
-        return MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("engine.preset.presets-menu.back.name")), new Lore());
     }
 
     private void cycleTab(Player player) {
@@ -174,10 +163,7 @@ public final class PresetsMenu extends ChestMenu {
     }
 
     private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) {
-            return s == null ? "" : s;
-        }
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     private void reopen(Player player) {

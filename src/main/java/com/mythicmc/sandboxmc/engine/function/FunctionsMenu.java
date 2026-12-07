@@ -13,6 +13,7 @@ import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.engine.ActionInstance;
+import com.mythicmc.sandboxmc.engine.preset.PresetsMenu;
 import com.mythicmc.sandboxmc.engine.Engine;
 import com.mythicmc.sandboxmc.engine.editor.MenuButton;
 import com.mythicmc.sandboxmc.house.House;
@@ -82,14 +83,11 @@ public final class FunctionsMenu extends ChestMenu {
 
         reg(size.bottomCenter() - 2, new MenuButton(this::renderCreate, this::onCreateClick));
 
-        reg(52, new MenuButton(this::renderPresetLibrary, (p, c) -> {
-            com.mythicmc.sandboxmc.engine.preset.PresetsMenu.open(p, this::reopen);
-        }));
+        reg(52, new MenuButton(this::renderPresetLibrary, (p, c) -> PresetsMenu.open(p, this::reopen)));
 
         if (back != null) {
-            reg(size.bottomCenter() - 1, new MenuButton(this::renderBack, (p, c) -> {
-                back.accept(p);
-            }));
+            reg(size.bottomCenter() - 1, new MenuButton(() -> MenuButton.plain(Material.ARROW, "engine.function.functions-menu.back"),
+                    (p, c) -> back.accept(p)));
         }
         reg(size.bottomCenter(), new com.mythicmc.sandboxmc.build.menu.CloseButton());
     }
@@ -115,14 +113,8 @@ public final class FunctionsMenu extends ChestMenu {
     }
 
     private ItemStack renderCreate() {
-        Lore lore = new Lore();
-        for (String line : Strings.lines("engine.function.functions-menu.create.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("engine.function.functions-menu.create.cta"));
-        lore.add(Strings.text("engine.function.functions-menu.create.cta-template"));
-        return MenuStack.of(Material.LIME_DYE, MiniText.mm(Strings.text("engine.function.functions-menu.create.name")), lore);
+        return MenuButton.card(Material.LIME_DYE, Strings.text("engine.function.functions-menu.create.name"),
+                "engine.function.functions-menu.create", "cta", "cta-template");
     }
 
     private void onCreateClick(Player player, ButtonClick click) {
@@ -134,17 +126,8 @@ public final class FunctionsMenu extends ChestMenu {
     }
 
     private ItemStack renderPresetLibrary() {
-        Lore lore = new Lore();
-        for (String line : Strings.lines("engine.function.functions-menu.preset-library.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("engine.function.functions-menu.preset-library.cta"));
-        return MenuStack.of(Material.BUNDLE, MiniText.mm(Strings.text("engine.function.functions-menu.preset-library.name")), lore);
-    }
-
-    private ItemStack renderBack() {
-        return MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("engine.function.functions-menu.back.name")), new Lore());
+        return MenuButton.card(Material.BUNDLE, Strings.text("engine.function.functions-menu.preset-library.name"),
+                "engine.function.functions-menu.preset-library", "cta");
     }
 
     private void promptCreate(Player player) {
@@ -162,12 +145,7 @@ public final class FunctionsMenu extends ChestMenu {
                 return;
             }
             store.create(house, trimmed);
-            AuditLog.record(house, player, AuditAction.FUNCTION_SAVED, trimmed,
-                    Strings.text("engine.function.functions-menu.audit.created"));
-            Sounds.success(player);
-            Msg.changed(player, Msg.SUCCESS, "engine.function.functions-menu.feedback.subject",
-                    "engine.function.functions-menu.feedback.created", "name", MiniText.escape(trimmed));
-            new FunctionMenu(engine, store, house, trimmed, this::reopen).open(player);
+            created(player, trimmed, Strings.text("engine.function.functions-menu.audit.created"), "created");
         });
     }
 
@@ -190,17 +168,23 @@ public final class FunctionsMenu extends ChestMenu {
                 reopen(player);
                 return;
             }
-            List<ActionInstance> body = store.create(house, trimmed);
-            body.addAll(template.body());
-            AuditLog.record(house, player, AuditAction.FUNCTION_SAVED, trimmed,
-                    Strings.text("engine.function.functions-menu.audit.created-from-template",
-                            "template", template.displayName()));
-            Sounds.success(player);
-            Msg.changed(player, Msg.SUCCESS, "engine.function.functions-menu.feedback.subject",
-                    "engine.function.functions-menu.feedback.created-template", "name", MiniText.escape(trimmed),
+            store.create(house, trimmed).addAll(template.body());
+            created(player, trimmed, Strings.text("engine.function.functions-menu.audit.created-from-template",
+                    "template", template.displayName()), "created-template",
                     "template", MiniText.escape(template.displayName()));
-            new FunctionMenu(engine, store, house, trimmed, this::reopen).open(player);
         });
+    }
+
+    private void created(Player player, String name, String audit, String feedback, Object... fills) {
+        AuditLog.record(house, player, AuditAction.FUNCTION_SAVED, name, audit);
+        Sounds.success(player);
+        Object[] all = new Object[fills.length + 2];
+        all[0] = "name";
+        all[1] = MiniText.escape(name);
+        System.arraycopy(fills, 0, all, 2, fills.length);
+        Msg.changed(player, Msg.SUCCESS, "engine.function.functions-menu.feedback.subject",
+                "engine.function.functions-menu.feedback." + feedback, all);
+        new FunctionMenu(engine, store, house, name, this::reopen).open(player);
     }
 
     private void reopen(Player player) {
