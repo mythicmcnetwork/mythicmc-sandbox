@@ -29,18 +29,4 @@ public final class Identity {
         return UUID.nameUUIDFromBytes(("OfflinePlayer:" + username).getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * Whether {@code uuid} is a real Mojang id (a random version-4 UUID) rather than an offline,
-     * name-derived one. A Velocity-forwarded or online-mode player is version 4; an offline dev
-     * player is version 3. Lets code treat a login as authenticated without threading the auth mode
-     * through every call.
-     */
-    public static boolean isMojangUuid(UUID uuid) {
-        return uuid != null && uuid.version() == 4;
-    }
-
-    /** Whether {@code uuid} is an offline, name-derived id (version 3), the inverse of a real login. */
-    public static boolean isOfflineUuid(UUID uuid) {
-        return uuid != null && uuid.version() == 3;
-    }
 }

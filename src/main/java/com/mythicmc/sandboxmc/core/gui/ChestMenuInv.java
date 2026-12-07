@@ -32,11 +32,6 @@ public class ChestMenuInv extends Inventory {
         return inv == null ? null : inv.getMenu();
     }
 
-    public static boolean hasOpen(Player player, Class<?> menuClass) {
-        ChestMenu open = getOpenMenu(player);
-        return open != null && menuClass.isInstance(open);
-    }
-
     public static void rerender(Player player) {
         ChestMenuInv inv = get(player);
         if (inv == null) {

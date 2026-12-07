@@ -3,7 +3,6 @@ package com.mythicmc.sandboxmc.session;
 import com.mythicmc.sandboxmc.core.config.Env;
 import com.mythicmc.sandboxmc.core.text.Text;
 import com.mythicmc.sandboxmc.text.Strings;
-import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -8,7 +8,6 @@ import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestMenuInv;
 import net.minestom.server.entity.Player;
 import net.minestom.server.inventory.AbstractInventory;
-import net.minestom.server.inventory.Inventory;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.timer.TaskSchedule;
 

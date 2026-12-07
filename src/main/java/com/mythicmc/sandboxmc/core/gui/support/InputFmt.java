@@ -15,7 +15,6 @@ public final class InputFmt {
     public static final String SNEAK_CLICK = sneak(CLICK);
     public static final String SNEAK_CLICK_GREEN = sneak(CLICK_GREEN);
     public static final String SNEAK_LCLICK_GREEN = sneak(LEFT_CLICK_GREEN);
-    public static final String SNEAK_RCLICK_GREEN = sneak(RIGHT_CLICK_GREEN);
 
     public static String sneak(String input) {
         return "<dark_gray>🚼" + input;

@@ -2,7 +2,6 @@ package com.mythicmc.sandboxmc.core.gui;
 
 import com.mythicmc.sandboxmc.core.auth.Names;
 import com.mythicmc.sandboxmc.core.text.CoreStrings;
-import com.mythicmc.sandboxmc.core.gui.builtin.StaticButton;
 import com.mythicmc.sandboxmc.core.gui.pagination.NextPageButton;
 import com.mythicmc.sandboxmc.core.gui.pagination.PreviousPageButton;
 import com.mythicmc.sandboxmc.core.gui.util.CommonReg;
@@ -275,9 +274,9 @@ public abstract class ChestMenu implements ChestButton {
         }
     }
 
-    /** The title as the window shows it: {@link #generateTitle} through {@link MenuTitles}. */
+    /** The title as the window shows it. */
     public final Component windowTitle(Player player) {
-        return MenuTitles.decorate(size.getInventoryType(), generateTitle(player));
+        return generateTitle(player);
     }
 
     public final Component generateTitle(Player player) {
@@ -304,10 +303,6 @@ public abstract class ChestMenu implements ChestButton {
                 .name(generateTitle(player))
                 .lore(List.of(MiniText.mm(CoreStrings.text(player, "gui.click-open"))))
                 .build();
-    }
-
-    protected StaticButton staticButton(Material material, String name) {
-        return new StaticButton(new ItemBuilder2(material).name(name));
     }
 
     /**

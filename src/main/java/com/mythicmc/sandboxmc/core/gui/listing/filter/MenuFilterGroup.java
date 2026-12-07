@@ -1,6 +1,5 @@
 package com.mythicmc.sandboxmc.core.gui.listing.filter;
 
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 
 import com.mythicmc.sandboxmc.core.gui.listing.cycle.Cycle;
 import com.mythicmc.sandboxmc.core.gui.listing.cycle.CycleButton;

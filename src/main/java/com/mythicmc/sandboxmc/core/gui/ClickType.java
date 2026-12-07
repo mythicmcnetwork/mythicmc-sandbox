@@ -17,15 +17,8 @@ public enum ClickType {
     DOUBLE_CLICK,
     OTHER;
 
-    public boolean isLeft() {
-        return this == LEFT || this == SHIFT_LEFT;
-    }
-
     public boolean isRight() {
         return this == RIGHT || this == SHIFT_RIGHT;
     }
 
-    public boolean isShift() {
-        return this == SHIFT_LEFT || this == SHIFT_RIGHT;
-    }
 }

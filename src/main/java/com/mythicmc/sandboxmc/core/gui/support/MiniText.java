@@ -15,7 +15,6 @@ import java.util.List;
  */
 public final class MiniText {
     public static final TextColor TITLE_COLOR = TextColor.color(255, 81, 142);
-    public static final TextColor INFRA_COLOR = TextColor.color(234, 121, 159);
 
     public static final String SELECTION_ICON = "⿻";
     public static final String SNIPE_ICON = "⌖";

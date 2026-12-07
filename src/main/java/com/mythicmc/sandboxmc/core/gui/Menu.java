@@ -69,20 +69,11 @@ public abstract class Menu {
     }
 
     public final void open() {
-        this.inventory = new Inventory(type(), MenuTitles.decorate(type(), Text.parse(renderTitle())));
+        this.inventory = new Inventory(type(), Text.parse(renderTitle()));
         handlers.clear();
         build();
         Menus.track(viewer, this);
         viewer.openInventory(inventory);
-    }
-
-    /**
-     * Whether this exact menu is still the viewer's open top inventory. Menus that mutate
-     * themselves across ticks (an animated reel, a live countdown) check this before touching
-     * their inventory, so they bail cleanly when the player closes the window or logs off.
-     */
-    public final boolean isViewing() {
-        return inventory != null && viewer.getOpenInventory() == inventory;
     }
 
     /** Rebuild in place (after a state change) without reopening the window. */

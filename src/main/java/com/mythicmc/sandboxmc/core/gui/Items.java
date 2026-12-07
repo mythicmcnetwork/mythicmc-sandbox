@@ -57,13 +57,6 @@ public final class Items {
         return items;
     }
 
-    /** A head wearing a specific resolved skin (resolve it off-tick, never on the tick). */
-    public static Items playerHead(PlayerSkin skin) {
-        Items items = new Items(Material.PLAYER_HEAD);
-        items.skin = skin;
-        return items;
-    }
-
     /**
      * Item name in small caps with the given colour, as the style guide wants on menu items
      * (item names use small caps and always carry a colour). {@code colour} is a MiniMessage tag
