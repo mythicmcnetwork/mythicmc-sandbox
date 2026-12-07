@@ -4,7 +4,6 @@ import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.Cta;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.core.text.Text;
@@ -47,9 +46,6 @@ public final class MySandboxesMenu extends ChestMenu {
      */
     public static void openFor(Player player) {
         HouseManager houses = SandboxServices.houses();
-        if (houses == null) {
-            return;
-        }
         new MySandboxesMenu(houses, houses.listHouses(player.getUuid())).display(player);
     }
 
@@ -59,12 +55,12 @@ public final class MySandboxesMenu extends ChestMenu {
             int at = slot;
             HouseSummary summary = bySlot.get(at);
             reg(FIRST_SLOT + at, summary == null
-                    ? TileButton.any(emptyTile(at), p -> create(p, at))
+                    ? TileButton.any(emptyTile(at), p -> enter(p, at, true))
                     : TileButton.live(() -> tile(summary), (p, click) -> {
                         if (click.isRightClick()) {
                             SandboxManageMenu.openFor(p, at);
                         } else {
-                            enter(p, at);
+                            enter(p, at, false);
                         }
                     }));
         }
@@ -73,14 +69,12 @@ public final class MySandboxesMenu extends ChestMenu {
     }
 
     private static ItemStack tile(HouseSummary summary) {
-        Lore lore = new Lore()
-                .add(Strings.text("menu.my-sandboxes-menu.slot-label", "slot", summary.slot()))
-                .add(Strings.text("menu.my-sandboxes-menu.tile.status",
+        Lore lore = MenuBar.lines(Strings.text("menu.my-sandboxes-menu.slot-label", "slot", summary.slot()),
+                Strings.text("menu.my-sandboxes-menu.tile.status",
                         "color", SandboxManageMenu.publishColor(summary.publish()),
-                        "label", SandboxManageMenu.publishLabel(summary.publish())))
-                .addEmpty()
-                .add(Cta.right(Strings.text("menu.my-sandboxes-menu.tile.manage-cta")))
-                .add(Cta.left(Strings.text("menu.my-sandboxes-menu.tile.enter-cta")));
+                        "label", SandboxManageMenu.publishLabel(summary.publish())), "",
+                Cta.right(Strings.text("menu.my-sandboxes-menu.tile.manage-cta")),
+                Cta.left(Strings.text("menu.my-sandboxes-menu.tile.enter-cta")));
         return MenuStack.of(summary.icon()).hideFlags()
                 .name(Text.color("#A9E8FF" + summary.name()))
                 .lore(lore)
@@ -88,22 +82,10 @@ public final class MySandboxesMenu extends ChestMenu {
     }
 
     private static ItemStack emptyTile(int slot) {
-        return MenuStack.of(Material.GRASS_BLOCK,
-                MiniText.mm(Strings.text("menu.my-sandboxes-menu.empty.name")),
-                new Lore()
-                        .add(Strings.text("menu.my-sandboxes-menu.slot-label", "slot", slot))
-                        .addEmpty()
-                        .add(Strings.text("menu.my-sandboxes-menu.empty.description"))
-                        .addEmpty()
-                        .add(Strings.text("menu.my-sandboxes-menu.empty.cta")));
-    }
-
-    private void create(Player player, int slot) {
-        enter(player, slot, true);
-    }
-
-    private void enter(Player player, int slot) {
-        enter(player, slot, false);
+        return MenuBar.tile(Material.GRASS_BLOCK, Strings.text("menu.my-sandboxes-menu.empty.name"),
+                MenuBar.lines(Strings.text("menu.my-sandboxes-menu.slot-label", "slot", slot), "",
+                        Strings.text("menu.my-sandboxes-menu.empty.description"), "",
+                        Strings.text("menu.my-sandboxes-menu.empty.cta")));
     }
 
     private void enter(Player player, int slot, boolean created) {
