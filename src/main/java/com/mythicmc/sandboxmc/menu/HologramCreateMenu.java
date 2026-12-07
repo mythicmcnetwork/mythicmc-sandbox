@@ -96,7 +96,7 @@ public final class HologramCreateMenu extends ChestMenu {
             Sounds.fail(player);
             return;
         }
-        LeaderboardStatPickMenu.openFor(player, house);
+        StatsEditor.openHologramPick(player, house);
     }
 
     @Override
