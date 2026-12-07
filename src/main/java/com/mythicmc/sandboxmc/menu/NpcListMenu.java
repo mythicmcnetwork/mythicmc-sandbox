@@ -1,60 +1,60 @@
 package com.mythicmc.sandboxmc.menu;
 
-import com.mythicmc.sandboxmc.permission.Gates;
+import module java.base;
+
 import com.mythicmc.sandboxmc.SandboxServices;
 import com.mythicmc.sandboxmc.audit.AuditAction;
 import com.mythicmc.sandboxmc.audit.AuditLog;
-import com.mythicmc.sandboxmc.core.gui.ChestButton;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.layout.ChestLayouts;
 import com.mythicmc.sandboxmc.core.gui.listing.MenuList;
+import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
+import com.mythicmc.sandboxmc.core.text.Text;
+import com.mythicmc.sandboxmc.hologram.HologramEntity;
 import com.mythicmc.sandboxmc.house.EntitySnapshot;
 import com.mythicmc.sandboxmc.house.House;
-import com.mythicmc.sandboxmc.hologram.HologramEntity;
 import com.mythicmc.sandboxmc.house.StoredNpcStore;
 import com.mythicmc.sandboxmc.npc.EntityPickup;
 import com.mythicmc.sandboxmc.npc.Npc;
 import com.mythicmc.sandboxmc.npc.SpawnableEntities;
 import com.mythicmc.sandboxmc.permission.Capability;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.text.Strings;
-import com.mythicmc.sandboxmc.core.text.Text;
 import net.kyori.adventure.text.Component;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.LivingEntity;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
-import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
-import java.util.ArrayList;
-import java.util.List;
-
+/** Every NPC in the sandbox: the live ones, and the ones picked up into an item, which can be placed back from here. */
 public final class NpcListMenu extends ChestMenu {
 
-    public record Entry(Npc live, StoredNpcStore.StoredNpc stored) {
-        static Entry live(Npc npc) {
-            return new Entry(npc, null);
-        }
+    private sealed interface Entry {
+        record Live(Npc npc) implements Entry {}
 
-        static Entry stored(StoredNpcStore.StoredNpc record) {
-            return new Entry(null, record);
-        }
-
-        boolean isStored() {
-            return stored != null;
-        }
+        record Stored(StoredNpcStore.StoredNpc record) implements Entry {}
     }
 
     private final List<Entry> entries;
-    private final MenuList<Entry> menuList;
-    private final java.util.Map<String, HologramEntity> links;
+    private final Map<String, HologramEntity> links;
+    private final MenuList<Entry> list = new MenuList<>(this, ChestLayouts.INSIDE, entry -> switch (entry) {
+        case Entry.Live live -> liveRow(live.npc());
+        case Entry.Stored stored -> storedRow(stored.record());
+    });
+
+    private NpcListMenu(Player player) {
+        super(Strings.text("menu.npc-list-menu.title"));
+        this.entries = entriesIn(player.getInstance());
+        this.links = HologramEntity.linksIn(player.getInstance());
+        setTitleFunction(p -> list.titleWithPages(MiniText.mm(Strings.text("menu.npc-list-menu.title"))));
+    }
 
     public static void openFor(Player player) {
         if (SandboxServices.editableHouse(player, Capability.NPCS) == null) {
@@ -62,101 +62,78 @@ public final class NpcListMenu extends ChestMenu {
             Msg.cant(player, Strings.text("menu.npc-list-menu.not-owner"));
             return;
         }
-        new NpcListMenu(entriesIn(player), HologramEntity.linksIn(player.getInstance())).open(player);
+        new NpcListMenu(player).display(player);
     }
 
-    private NpcListMenu(List<Entry> entries, java.util.Map<String, HologramEntity> links) {
-        super(Strings.text("menu.npc-list-menu.title"));
-        this.entries = entries;
-        this.links = links;
-        this.menuList = new MenuList<>(this, ChestLayouts.INSIDE, this::row);
-        setTitleFunction(p -> menuList.titleWithPages(MiniText.mm(Strings.text("menu.npc-list-menu.title"))));
-    }
-
-    public void open(Player player) {
-        display(player);
-    }
-
-    private static List<Entry> entriesIn(Player player) {
-        Instance instance = player.getInstance();
+    private static List<Entry> entriesIn(Instance instance) {
         if (instance == null) {
             return List.of();
         }
         List<Entry> entries = new ArrayList<>();
-        instance.getEntities().stream()
-                .filter(entity -> entity instanceof Npc)
-                .map(entity -> Entry.live((Npc) entity))
-                .forEach(entries::add);
+        for (var entity : instance.getEntities()) {
+            if (entity instanceof Npc npc) {
+                entries.add(new Entry.Live(npc));
+            }
+        }
         House house = SandboxServices.houses().byInstance(instance);
         if (house != null) {
-            for (StoredNpcStore.StoredNpc record : house.storedNpcs().all()) {
-                entries.add(Entry.stored(record));
-            }
+            house.storedNpcs().all().forEach(record -> entries.add(new Entry.Stored(record)));
         }
         return entries;
     }
 
     @Override
     protected void registerButtons() {
-        menuList.distribute(new ArrayList<>(entries), this::reg);
-
-        reg(size.bottomCenter() - 1, new TileButton(backTile(),
-                player -> new HouseManageMenu().open(player)));
-
+        list.distribute(entries, this::reg);
+        reg(size.bottomCenter() - 1, new TileButton(MenuBar.tile(Material.ARROW, Strings.text("menu.npc-list-menu.back.name"),
+                MenuBar.lines(Strings.text("menu.npc-list-menu.back.description"))), p -> new HouseManageMenu().open(p)));
         reg(size.bottomCenter(), new TileButton(MenuBar.close(), Player::closeInventory));
-
-        reg(size.bottomCenter() + 1, new TileButton(createTile(),
-                player -> { new CreateNpcMenu(0, "").open(player); }));
+        reg(size.bottomCenter() + 1, new TileButton(MenuBar.tile(Material.VILLAGER_SPAWN_EGG,
+                Strings.text("menu.npc-list-menu.create.name"),
+                MenuBar.wrapped(Strings.text("menu.npc-list-menu.create.description"), "",
+                        Strings.text("menu.npc-list-menu.create.cta"))),
+                p -> new NpcTypeMenu(new NpcTypeMenu.Purpose.Create(), "").display(p)));
     }
 
-    private ChestButton row(Entry entry) {
-        return entry.isStored() ? storedRow(entry.stored()) : liveRow(entry.live());
-    }
-
-    private ChestButton liveRow(Npc npc) {
+    private TileButton liveRow(Npc npc) {
         Material icon = SpawnableEntities.icon(npc.getEntityType());
         String pretty = SpawnableEntities.prettyName(npc.getEntityType());
         // A linked hologram is the NPC's visible name, so the row is titled by its first line; links are resolved once
         // per menu.
         HologramEntity linked = npc.engineId() == null ? null : links.get(npc.engineId());
-        List<String> holo = linked == null ? List.of() : linked.hologram().lines();
-        Component name = holo.isEmpty() ? MiniText.mm("<white>" + pretty) : Text.color(holo.get(0));
         Pos pos = npc.getPosition();
-
-        Lore lore = new Lore();
-        lore.add(Strings.text("menu.npc-list-menu.type-label", "type", pretty));
-        lore.add(Strings.text("menu.npc-list-menu.live.at", "x", round(pos.x()), "y", round(pos.y()), "z", round(pos.z())));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.npc-list-menu.live.edit-cta"));
-        lore.add(Strings.text("menu.npc-list-menu.live.teleport-cta"));
-
-        ItemStack item = MenuStack.of(icon != null ? icon : Material.VILLAGER_SPAWN_EGG, name, lore);
-        return new TileButton(item,
-                player -> { new NpcEditMenu(npc).open(player); },
-                player -> { Sounds.success(player); player.closeInventory(); player.teleport(npc.getPosition()); });
+        Lore lore = MenuBar.lines(Strings.text("menu.npc-list-menu.type-label", "type", pretty),
+                Strings.text("menu.npc-list-menu.live.at", "x", round(pos.x()), "y", round(pos.y()), "z", round(pos.z())),
+                "", Strings.text("menu.npc-list-menu.live.edit-cta"), Strings.text("menu.npc-list-menu.live.teleport-cta"));
+        return new TileButton(MenuStack.of(icon != null ? icon : Material.VILLAGER_SPAWN_EGG,
+                name(linked == null ? null : linked.hologram().lines(), pretty), lore),
+                player -> new NpcEditMenu(npc).open(player),
+                player -> {
+                    Sounds.success(player);
+                    player.closeInventory();
+                    player.teleport(npc.getPosition());
+                });
     }
 
-    private ChestButton storedRow(StoredNpcStore.StoredNpc record) {
+    private TileButton storedRow(StoredNpcStore.StoredNpc record) {
         EntitySnapshot snapshot = record.snapshot();
         EntityType type = EntityType.fromKey(snapshot.type());
         Material icon = type != null ? SpawnableEntities.icon(type) : null;
         String pretty = type != null ? SpawnableEntities.prettyName(type) : Strings.text("menu.npc-list-menu.stored.unknown-type");
-        List<String> holo = snapshot.npc() != null ? snapshot.npc().hologramLines() : null;
-        Component name = (holo == null || holo.isEmpty()) ? MiniText.mm("<white>" + pretty) : Text.color(holo.get(0));
-
-        Lore lore = new Lore();
-        lore.add(Strings.text("menu.npc-list-menu.type-label", "type", pretty));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.npc-list-menu.stored.picked-up"));
-        lore.wrap(Strings.text("menu.npc-list-menu.stored.held-description"));
-        lore.wrap(Strings.text("menu.npc-list-menu.stored.kept-safe"));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.npc-list-menu.stored.place-cta"));
-
-        ItemStack item = MenuStack.of(icon != null ? icon : Material.VILLAGER_SPAWN_EGG)
-                .hideFlags().name(name).lore(lore).glowing().build();
-        return new TileButton(item, player -> recover(player, record),
+        Lore lore = MenuBar.lines(Strings.text("menu.npc-list-menu.type-label", "type", pretty), "",
+                        Strings.text("menu.npc-list-menu.stored.picked-up"))
+                .wrap(Strings.text("menu.npc-list-menu.stored.held-description"))
+                .wrap(Strings.text("menu.npc-list-menu.stored.kept-safe"))
+                .addEmpty()
+                .add(Strings.text("menu.npc-list-menu.stored.place-cta"));
+        return TileButton.any(MenuStack.of(icon != null ? icon : Material.VILLAGER_SPAWN_EGG).hideFlags()
+                        .name(name(snapshot.npc() != null ? snapshot.npc().hologramLines() : null, pretty))
+                        .lore(lore).glowing().build(),
                 player -> recover(player, record));
+    }
+
+    private static Component name(List<String> hologram, String pretty) {
+        return hologram == null || hologram.isEmpty() ? MiniText.mm("<white>" + pretty) : Text.color(hologram.getFirst());
     }
 
     private void recover(Player player, StoredNpcStore.StoredNpc record) {
@@ -170,7 +147,7 @@ public final class NpcListMenu extends ChestMenu {
             // Already recovered (item placed, or another click won the race): just refresh.
             Sounds.fail(player);
             Msg.fail(player, Strings.text("menu.npc-list-menu.already-recovered"));
-            new NpcListMenu(entriesIn(player), HologramEntity.linksIn(player.getInstance())).open(player);
+            new NpcListMenu(player).display(player);
             return;
         }
         LivingEntity entity = record.snapshot().toLivingEntity();
@@ -187,21 +164,6 @@ public final class NpcListMenu extends ChestMenu {
         Sounds.success(player);
         Msg.banner(player, Msg.SUCCESS, Strings.text("menu.npc-list-menu.recover.banner-subject"),
                 Strings.text("menu.npc-list-menu.recover.banner-detail"));
-    }
-
-    private ItemStack createTile() {
-        Component name = MiniText.mm(Strings.text("menu.npc-list-menu.create.name"));
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("menu.npc-list-menu.create.description"));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.npc-list-menu.create.cta"));
-        return MenuStack.of(Material.VILLAGER_SPAWN_EGG, name, lore);
-    }
-
-    private ItemStack backTile() {
-        Lore lore = new Lore();
-        lore.add(Strings.text("menu.npc-list-menu.back.description"));
-        return MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("menu.npc-list-menu.back.name")), lore);
     }
 
     private static String round(double value) {

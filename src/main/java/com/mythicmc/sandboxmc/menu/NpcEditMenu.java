@@ -1,27 +1,27 @@
 package com.mythicmc.sandboxmc.menu;
 
-import com.mythicmc.sandboxmc.permission.Gates;
+import module java.base;
+
 import com.mythicmc.sandboxmc.SandboxServices;
 import com.mythicmc.sandboxmc.audit.AuditAction;
 import com.mythicmc.sandboxmc.audit.AuditLog;
 import com.mythicmc.sandboxmc.core.gui.ChestButton;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
+import com.mythicmc.sandboxmc.core.gui.Cta;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.layout.ChestLayouts;
-import com.mythicmc.sandboxmc.core.gui.util.Lore;
-import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
-import com.mythicmc.sandboxmc.core.gui.support.ItemBuilder2;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
+import com.mythicmc.sandboxmc.core.gui.util.Lore;
+import com.mythicmc.sandboxmc.engine.behaviour.BehaviourListMenu;
 import com.mythicmc.sandboxmc.engine.editor.PickerMenu;
 import com.mythicmc.sandboxmc.house.EntitySnapshot;
 import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.npc.EntityPickup;
 import com.mythicmc.sandboxmc.npc.Npc;
-import com.mythicmc.sandboxmc.npc.NpcSkin;
 import com.mythicmc.sandboxmc.npc.NpcVariants;
 import com.mythicmc.sandboxmc.npc.SpawnableEntities;
-import com.mythicmc.sandboxmc.core.gui.Cta;
 import com.mythicmc.sandboxmc.permission.Capability;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.text.Strings;
@@ -30,12 +30,11 @@ import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 
 public final class NpcEditMenu extends ChestMenu {
+
+    private static final String CLEAR_DIALOGUE = "(none)";
 
     private final Npc npc;
 
@@ -54,199 +53,110 @@ public final class NpcEditMenu extends ChestMenu {
 
     @Override
     protected void registerButtons() {
-        ChestLayouts.INSIDE.distribute(buildTiles(), this::reg);
-        reg(size.bottomCenter(), new TileButton(closeTile(), Player::closeInventory));
-        reg(size.bottomCenter() + 1, removeTile());
+        ChestLayouts.INSIDE.distribute(tiles(), this::reg);
+        reg(size.bottomCenter(), new TileButton(MenuBar.close(), Player::closeInventory));
+        // Remove sits on the bottom bar, not the tile grid, which grows and shrinks per NPC. Right of Close, slot 50.
+        reg(size.bottomCenter() + 1, tile(Material.TNT, "#F55C5C", "remove", null, "remove.cta", this::confirmRemove));
     }
 
-    private List<ChestButton> buildTiles() {
+    private List<ChestButton> tiles() {
+        String pretty = SpawnableEntities.prettyName(npc.getEntityType());
         List<ChestButton> tiles = new ArrayList<>();
-
-        tiles.add(toggle(Material.ENDER_EYE, "#54b4f0", Strings.text("menu.npc-edit-menu.look-at-player.name"),
-                Strings.text("menu.npc-edit-menu.look-at-player.description"), npc.lookAtPlayer(),
-                player -> {
-                    npc.lookAtPlayer(!npc.lookAtPlayer());
-                    toggled(player, "menu.npc-edit-menu.look-at-player.name", npc.lookAtPlayer());
-                    reopen(player);
-                }));
-
+        tiles.add(toggle(Material.ENDER_EYE, "#54b4f0", "look-at-player", npc::lookAtPlayer, npc::lookAtPlayer));
         // No Hologram tile: holograms are made in the Holograms menu and linked to an NPC from there.
-
-        // One tile for the whole glow: the on/off switch lives in the picker with the colors.
+        // One tile for the whole glow: the on/off switch lives in the picker with the colors. Off rather than a color
+        // the player cannot see: "Default" would read as a white outline.
         NamedTextColor glow = npc.glowColor();
-        tiles.add(action(glow == null ? Material.WHITE_DYE : GlowColorMenu.material(glow), "#56d6d6",
-                Strings.text("menu.npc-edit-menu.glow-color.name"),
-                lore -> {
-                    lore.wrap(Strings.text("menu.npc-edit-menu.glow-color.description"));
-                    lore.addEmpty();
-                    // Off rather than a color the player cannot see: "Default" would read as a white outline.
-                    lore.add(Strings.text("menu.npc-edit-menu.glow-color.current", "value", !npc.glow()
-                            ? Strings.text("menu.npc-edit-menu.glow-color.off")
-                            : glow == null ? Strings.text("menu.npc-edit-menu.glow-color.default")
-                            : GlowColorMenu.named(glow)));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.click-to-choose"));
-                },
-                player -> { new GlowColorMenu(npc).open(player); }));
-
-        tiles.add(toggle(Material.MUSIC_DISC_11, "#b0bec5", Strings.text("menu.npc-edit-menu.silent.name"),
-                Strings.text("menu.npc-edit-menu.silent.description"), npc.silent(),
-                player -> {
-                    npc.silent(!npc.silent());
-                    toggled(player, "menu.npc-edit-menu.silent.name", npc.silent());
-                    reopen(player);
-                }));
-
-        tiles.add(toggle(Material.FEATHER, "#80deea", Strings.text("menu.npc-edit-menu.no-gravity.name"),
-                Strings.text("menu.npc-edit-menu.no-gravity.description"), npc.noGravity(),
-                player -> {
-                    npc.noGravity(!npc.noGravity());
-                    toggled(player, "menu.npc-edit-menu.no-gravity.name", npc.noGravity());
-                    reopen(player);
-                }));
-
+        String glowValue = !npc.glow() ? t("glow-color.off")
+                : glow == null ? t("glow-color.default") : NpcChoiceMenu.glowNamed(glow);
+        tiles.add(action(glow == null ? Material.WHITE_DYE : NpcChoiceMenu.glowMaterial(glow), "#56d6d6",
+                t("glow-color.name"), lore(t("glow-color.description"), t("glow-color.current", "value", glowValue),
+                        "click-to-choose"), p -> NpcChoiceMenu.glow(npc).display(p)));
+        tiles.add(toggle(Material.MUSIC_DISC_11, "#b0bec5", "silent", npc::silent, npc::silent));
+        tiles.add(toggle(Material.FEATHER, "#80deea", "no-gravity", npc::noGravity, npc::noGravity));
         if (npc.villager()) {
-            tiles.add(action(Material.GRASS_BLOCK, "#9ccc65", Strings.text("menu.npc-edit-menu.biome.name"),
-                    lore -> {
-                        lore.wrap(Strings.text("menu.npc-edit-menu.biome.description"));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.current-white",
-                                "value", npc.villagerType().key().value()));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.click-to-choose"));
-                    },
-                    player -> { new VillagerBiomeMenu(npc).open(player); }));
-
-            tiles.add(action(Material.EMERALD, "#48c9b0", Strings.text("menu.npc-edit-menu.profession.name"),
-                    lore -> {
-                        lore.wrap(Strings.text("menu.npc-edit-menu.profession.description"));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.current-white",
-                                "value", npc.villagerProfession().key().value()));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.click-to-choose"));
-                    },
-                    player -> { new VillagerProfessionMenu(npc).open(player); }));
+            tiles.add(tile(Material.GRASS_BLOCK, "#9ccc65", "biome", npc.villagerType().key().value(), "click-to-choose",
+                    p -> NpcChoiceMenu.biome(npc).display(p)));
+            tiles.add(tile(Material.EMERALD, "#48c9b0", "profession", npc.villagerProfession().key().value(),
+                    "click-to-choose", p -> NpcChoiceMenu.profession(npc).display(p)));
         }
-
         if (npc.hasVariants()) {
             NpcVariants.Variant current = npc.currentVariant();
             String trait = NpcVariants.trait(npc.getEntityType());
-            tiles.add(action(Material.fromKey(current.material()), "#f2a65a", capitalize(trait),
-                    lore -> {
-                        lore.wrap(Strings.text("menu.npc-edit-menu.variant.description",
-                                "trait", trait, "entity", SpawnableEntities.prettyName(npc.getEntityType())));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.current-white", "value", current.label()));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.click-to-choose"));
-                    },
-                    player -> { new NpcVariantMenu(npc, 0).open(player); }));
+            tiles.add(action(Material.fromKey(current.material()), "#f2a65a",
+                    Character.toUpperCase(trait.charAt(0)) + trait.substring(1),
+                    lore(t("variant.description", "trait", trait, "entity", pretty), currentLine(current.label()),
+                            "click-to-choose"), p -> NpcChoiceMenu.variant(npc).display(p)));
         }
-
         if (npc.ageable()) {
-            tiles.add(toggle(Material.EGG, "#f7c6e0", Strings.text("menu.npc-edit-menu.baby.name"),
-                    Strings.text("menu.npc-edit-menu.baby.description"), npc.baby(),
-                    player -> {
-                        npc.baby(!npc.baby());
-                        toggled(player, "menu.npc-edit-menu.baby.name", npc.baby());
-                        reopen(player);
-                    }));
+            tiles.add(toggle(Material.EGG, "#f7c6e0", "baby", npc::baby, npc::baby));
         }
-
         if (npc.isPlayer()) {
-            tiles.add(action(Material.PLAYER_HEAD, "#f5b971", Strings.text("menu.npc-edit-menu.skin.name"),
-                    lore -> {
-                        lore.wrap(Strings.text("menu.npc-edit-menu.skin.description"));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.current-white", "value", skinLabel(npc.skin())));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.click-to-choose"));
-                    },
-                    player -> { new NpcSkinMenu(npc).open(player); }));
-
-            tiles.add(action(Material.ARMOR_STAND, "#7fd0ff", Strings.text("menu.npc-edit-menu.pose.name"),
-                    lore -> {
-                        lore.wrap(Strings.text("menu.npc-edit-menu.pose.description"));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.current-white",
-                                "value", PosePickerMenu.label(npc.pose())));
-                        lore.addEmpty();
-                        lore.add(Strings.text("menu.npc-edit-menu.click-to-choose"));
-                    },
-                    player -> { new PosePickerMenu(npc).open(player); }));
+            String skin = t("skin-label." + npc.skin().mode().name().toLowerCase());
+            tiles.add(tile(Material.PLAYER_HEAD, "#f5b971", "skin", skin, "click-to-choose",
+                    p -> NpcChoiceMenu.skin(npc).display(p)));
+            tiles.add(tile(Material.ARMOR_STAND, "#7fd0ff", "pose", NpcChoiceMenu.poseLabel(npc.pose()), "click-to-choose",
+                    p -> NpcChoiceMenu.pose(npc).display(p)));
         }
-
-        Material currentIcon = SpawnableEntities.icon(npc.getEntityType());
-        tiles.add(action(currentIcon != null ? currentIcon : Material.VILLAGER_SPAWN_EGG, "#d98aff",
-                Strings.text("menu.npc-edit-menu.change-entity.name"),
-                lore -> {
-                    lore.wrap(Strings.text("menu.npc-edit-menu.change-entity.description"));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.current-white",
-                            "value", SpawnableEntities.prettyName(npc.getEntityType())));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.click-to-open"));
-                },
-                player -> { new ChangeNpcTypeMenu(npc, 0, "").open(player); }));
-
-        tiles.add(action(Material.IRON_CHESTPLATE, "#e0e0e0", Strings.text("menu.npc-edit-menu.equipment.name"),
-                lore -> {
-                    lore.wrap(Strings.text("menu.npc-edit-menu.equipment.description"));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.click-to-open"));
-                },
-                player -> { new NpcEquipmentMenu(npc).open(player); }));
-
-        tiles.add(action(Material.REPEATER, "#f25fc4", Strings.text("menu.npc-edit-menu.behaviour.name"),
-                lore -> {
-                    lore.wrap(Strings.text("menu.npc-edit-menu.behaviour.description"));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.behaviour.count",
-                            "count", npc.behaviours().behaviours.size()));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.click-to-open"));
-                },
-                player -> {
-                    new com.mythicmc.sandboxmc.engine.behaviour.BehaviourListMenu(npc, 0).open(player);
-                }));
-
-        tiles.add(action(Material.OAK_HANGING_SIGN, "#9b6bff", Strings.text("menu.npc-edit-menu.dialogue.name"),
-                lore -> {
-                    lore.wrap(Strings.text("menu.npc-edit-menu.dialogue.description"));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.current-white", "value", npc.dialogueId() != null
-                            ? npc.dialogueId() : Strings.text("menu.npc-edit-menu.dialogue.none")));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.click-to-choose"));
-                },
-                this::chooseDialogue));
-
+        Material icon = SpawnableEntities.icon(npc.getEntityType());
+        tiles.add(action(icon != null ? icon : Material.VILLAGER_SPAWN_EGG, "#d98aff", t("change-entity.name"),
+                lore(t("change-entity.description"), currentLine(pretty), "click-to-open"),
+                p -> new NpcTypeMenu(new NpcTypeMenu.Purpose.Change(npc), "").display(p)));
+        tiles.add(tile(Material.IRON_CHESTPLATE, "#e0e0e0", "equipment", null, "click-to-open",
+                p -> new NpcEquipmentMenu(npc).open(p)));
+        tiles.add(action(Material.REPEATER, "#f25fc4", t("behaviour.name"), lore(t("behaviour.description"),
+                t("behaviour.count", "count", npc.behaviours().behaviours.size()), "click-to-open"),
+                p -> new BehaviourListMenu(npc, 0).open(p)));
+        tiles.add(tile(Material.OAK_HANGING_SIGN, "#9b6bff", "dialogue",
+                npc.dialogueId() != null ? npc.dialogueId() : t("dialogue.none"), "click-to-choose", this::chooseDialogue));
         tiles.add(locationTile());
-
-        tiles.add(action(Material.BUNDLE, "#f0c14b", Strings.text("menu.npc-edit-menu.pickup.name"),
-                lore -> {
-                    lore.wrap(Strings.text("menu.npc-edit-menu.pickup.description"));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.pickup.cta"));
-                },
-                this::pickUp));
-
+        tiles.add(tile(Material.BUNDLE, "#f0c14b", "pickup", null, "pickup.cta", this::pickUp));
         return tiles;
     }
 
-    /** Remove sits on the bottom bar, not the tile grid, which grows and shrinks per NPC. Right of Close, slot 50. */
-    private ChestButton removeTile() {
-        return action(Material.TNT, "#F55C5C", Strings.text("menu.npc-edit-menu.remove.name"),
-                lore -> {
-                    lore.wrap(Strings.text("menu.npc-edit-menu.remove.description"));
-                    lore.addEmpty();
-                    lore.add(Strings.text("menu.npc-edit-menu.remove.cta"));
-                },
-                this::confirmRemove);
+    private static String t(String key, Object... fills) {
+        return Strings.text("menu.npc-edit-menu." + key, fills);
     }
 
-    private static final String CLEAR_DIALOGUE = "(none)";
+    private static String currentLine(String value) {
+        return t("current-white", "value", value);
+    }
+
+    /** Description, the current value when there is one, then the call to action. */
+    private static Lore lore(String description, @Nullable String current, String ctaKey) {
+        Lore lore = MenuBar.wrapped(description, "");
+        if (current != null) {
+            lore.add(current).addEmpty();
+        }
+        return lore.add(t(ctaKey));
+    }
+
+    /** A tile named and described by its {@code key}'s .name and .description strings. */
+    private static ChestButton tile(Material material, String hex, String key, @Nullable String current, String ctaKey,
+                                    Consumer<Player> handler) {
+        return action(material, hex, t(key + ".name"),
+                lore(t(key + ".description"), current == null ? null : currentLine(current), ctaKey), handler);
+    }
+
+    private static ChestButton action(Material material, String hex, String label, Lore lore, Consumer<Player> handler) {
+        return new TileButton(MenuBar.tile(material, "<" + hex + ">" + label, lore), handler);
+    }
+
+    /** A switch; flipping it leaves a chat record, since the tile alone shows nothing once the menu closes. */
+    private ChestButton toggle(Material material, String hex, String key, BooleanSupplier get, Consumer<Boolean> set) {
+        boolean on = get.getAsBoolean();
+        Lore lore = MenuBar.wrapped("<gray>" + t(key + ".description"), "",
+                t(on ? "toggle.on" : "toggle.off"), "", t("toggle.cta"));
+        return new TileButton(MenuBar.tile(material, "<" + hex + ">" + t(key + ".name"), lore, on), player -> {
+            Sounds.success(player);
+            set.accept(!get.getAsBoolean());
+            boolean now = get.getAsBoolean();
+            Msg.changed(player, now ? Msg.SUCCESS : Msg.WARN, "menu.npc-edit-menu.feedback.subject",
+                    now ? "menu.npc-edit-menu.feedback.toggle-on" : "menu.npc-edit-menu.feedback.toggle-off",
+                    "setting", Strings.text(player, "menu.npc-edit-menu." + key + ".name"));
+            reopen(player);
+        });
+    }
 
     private void chooseDialogue(Player player) {
         House house = SandboxServices.houses().byInstance(npc.getInstance());
@@ -257,76 +167,60 @@ public final class NpcEditMenu extends ChestMenu {
         List<String> options = new ArrayList<>();
         options.add(CLEAR_DIALOGUE);
         options.addAll(SandboxServices.dialogueStore().dialogues(house).keySet());
-        new PickerMenu<>(Strings.text("menu.npc-edit-menu.dialogue-picker.title"), options, 0,
-                id -> CLEAR_DIALOGUE.equals(id) ? Strings.text("menu.npc-edit-menu.dialogue-picker.clear-label") : id,
-                id -> Material.fromKey(CLEAR_DIALOGUE.equals(id) ? "minecraft:barrier" : "minecraft:writable_book"),
-                Strings.text("menu.npc-edit-menu.dialogue-picker.action"),
-                Strings.text("menu.npc-edit-menu.dialogue-picker.back"),
+        new PickerMenu<>(t("dialogue-picker.title"), options, 0,
+                id -> CLEAR_DIALOGUE.equals(id) ? t("dialogue-picker.clear-label") : id,
+                id -> CLEAR_DIALOGUE.equals(id) ? Material.BARRIER : Material.WRITABLE_BOOK,
+                t("dialogue-picker.action"), t("dialogue-picker.back"),
                 (p, id) -> {
-                    npc.dialogueId(CLEAR_DIALOGUE.equals(id) ? null : id);
+                    boolean clear = CLEAR_DIALOGUE.equals(id);
+                    npc.dialogueId(clear ? null : id);
                     Sounds.success(p);
-                    if (CLEAR_DIALOGUE.equals(id)) {
+                    if (clear) {
                         Msg.changed(p, Msg.WARN, "menu.npc-edit-menu.feedback.dialogue-subject",
                                 "menu.npc-edit-menu.feedback.dialogue-cleared");
                     } else {
                         Msg.changed(p, Msg.SUCCESS, "menu.npc-edit-menu.feedback.dialogue-subject",
                                 "menu.npc-edit-menu.feedback.dialogue-set", "id", MiniText.escape(id));
                     }
-                    new NpcEditMenu(npc).open(p);
+                    reopen(p);
                 },
                 this::reopen).open(player);
     }
 
     private void confirmRemove(Player player) {
-        ItemStack question = new ItemBuilder(Material.fromKey("minecraft:tnt"))
-                .name(Style.DESTRUCTIVE + Strings.text("menu.npc-edit-menu.confirm-remove.title"))
+        ItemStack question = new ItemBuilder(Material.TNT)
+                .name(Style.DESTRUCTIVE + t("confirm-remove.title"))
                 .lore(Strings.lines("menu.npc-edit-menu.confirm-remove.lore"))
                 .build();
         String pretty = SpawnableEntities.prettyName(npc.getEntityType());
-        new ConfirmMenu(Strings.text("menu.npc-edit-menu.confirm-remove.menu-title"), question,
-                confirmer -> {
-                    AuditLog.record(confirmer, AuditAction.NPC_DELETED,
-                            pretty, Strings.text("menu.npc-edit-menu.confirm-remove.audit-detail"),
-                            SpawnableEntities.icon(npc.getEntityType()));
-                    npc.remove();
-                    confirmer.closeInventory();
-                    Sounds.success(confirmer);
-                    Msg.banner(confirmer, Msg.SUCCESS, Strings.text("menu.npc-edit-menu.confirm-remove.banner-subject"),
-                            Strings.text("menu.npc-edit-menu.confirm-remove.banner-detail", "name", pretty));
-                },
-                this::reopen).open(player);
+        new ConfirmMenu(t("confirm-remove.menu-title"), question, confirmer -> {
+            AuditLog.record(confirmer, AuditAction.NPC_DELETED, pretty, t("confirm-remove.audit-detail"),
+                    SpawnableEntities.icon(npc.getEntityType()));
+            npc.remove();
+            confirmer.closeInventory();
+            Sounds.success(confirmer);
+            Msg.banner(confirmer, Msg.SUCCESS, t("confirm-remove.banner-subject"),
+                    t("confirm-remove.banner-detail", "name", pretty));
+        }, this::reopen).open(player);
     }
 
     private ChestButton locationTile() {
         Pos pos = npc.getPosition();
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("menu.npc-edit-menu.location.description"));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.npc-edit-menu.location.x", "value", round(pos.x())));
-        lore.add(Strings.text("menu.npc-edit-menu.location.y", "value", round(pos.y())));
-        lore.add(Strings.text("menu.npc-edit-menu.location.z", "value", round(pos.z())));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.npc-edit-menu.location.yaw", "value", round(pos.yaw())));
-        lore.add(Strings.text("menu.npc-edit-menu.location.pitch", "value", round(pos.pitch())));
-        lore.addEmpty();
-        lore.add(Cta.right(Strings.text("menu.npc-edit-menu.location.edit-cta")));
-        lore.add(Cta.left(Strings.text("menu.npc-edit-menu.location.teleport-cta")));
-        ItemStack item = MenuStack.of(Material.COMPASS, MiniText.mm(Strings.text("menu.npc-edit-menu.location.name")), lore);
-        return new TileButton(item,
+        Lore lore = MenuBar.wrapped(t("location.description"), "",
+                t("location.x", "value", round(pos.x())), t("location.y", "value", round(pos.y())),
+                t("location.z", "value", round(pos.z())), "",
+                t("location.yaw", "value", round(pos.yaw())), t("location.pitch", "value", round(pos.pitch())), "",
+                Cta.right(t("location.edit-cta")), Cta.left(t("location.teleport-cta")));
+        return new TileButton(MenuBar.tile(Material.COMPASS, t("location.name"), lore),
                 player -> {
                     Sounds.success(player);
                     player.closeInventory();
                     player.teleport(npc.getPosition());
                 },
-                player -> new LocationMenu(Strings.text("menu.npc-edit-menu.location.subject"), npc, this::moveTo,
-                        Capability.NPCS, Strings.text("menu.npc-edit-menu.title"),
+                // moveTo, not teleport, so a sitting NPC brings its seat along. A linked hologram follows on its own
+                // tick, off the NPC's head anchor, so there is nothing to re-place.
+                player -> new LocationMenu(t("location.subject"), npc, npc::moveTo, Capability.NPCS, t("title"),
                         this::reopen).open(player));
-    }
-
-    /** A linked hologram follows on its own tick, off the NPC's head anchor, so there is nothing to re-place. */
-    private void moveTo(Pos target) {
-        // moveTo, not teleport, so a sitting NPC brings its seat along.
-        npc.moveTo(target);
     }
 
     private static String round(double value) {
@@ -335,23 +229,19 @@ public final class NpcEditMenu extends ChestMenu {
 
     private void pickUp(Player player) {
         Material icon = SpawnableEntities.icon(npc.getEntityType());
-        if (icon == null) {
-            icon = Material.fromKey("minecraft:armor_stand");
-        }
         String pretty = SpawnableEntities.prettyName(npc.getEntityType());
         EntitySnapshot snapshot = EntitySnapshot.of(npc);
-        ItemStack item = EntityPickup.of(npc, icon,
-                Strings.text("menu.npc-edit-menu.pickup-item.name", "name", pretty),
+        ItemStack item = EntityPickup.of(npc, icon != null ? icon : Material.ARMOR_STAND,
+                t("pickup-item.name", "name", pretty),
                 Strings.lines("menu.npc-edit-menu.pickup-item.lore").toArray(String[]::new));
 
         // Register the pickup so a dropped or lost item never destroys the NPC: it stays listed in /npcs to recover.
         House house = SandboxServices.houses().byInstance(player.getInstance());
         if (house != null) {
-            String storageId = java.util.UUID.randomUUID().toString();
+            String storageId = UUID.randomUUID().toString();
             house.storedNpcs().add(storageId, snapshot);
-            AuditLog.record(house, player, AuditAction.NPC_DELETED, pretty,
-                    Strings.text("menu.npc-edit-menu.pickup.audit-detail"),
-                    player.getPosition(), SpawnableEntities.icon(npc.getEntityType()));
+            AuditLog.record(house, player, AuditAction.NPC_DELETED, pretty, t("pickup.audit-detail"),
+                    player.getPosition(), icon);
             item = EntityPickup.tagStored(item, house.owner(), house.slot(), storageId);
         }
 
@@ -359,57 +249,7 @@ public final class NpcEditMenu extends ChestMenu {
         player.getInventory().addItemStack(item);
         player.closeInventory();
         Sounds.success(player);
-        Msg.banner(player, Msg.SUCCESS, Strings.text("menu.npc-edit-menu.pickup.banner-subject"),
-                Strings.text("menu.npc-edit-menu.pickup.banner-detail", "name", pretty));
-    }
-
-    private static String skinLabel(NpcSkin skin) {
-        return switch (skin.mode()) {
-            case DEFAULT -> Strings.text("menu.npc-edit-menu.skin-label.default");
-            case MIRROR -> Strings.text("menu.npc-edit-menu.skin-label.mirror");
-            case CUSTOM -> Strings.text("menu.npc-edit-menu.skin-label.custom");
-        };
-    }
-
-    private static String capitalize(String text) {
-        if (text == null || text.isEmpty()) {
-            return text;
-        }
-        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
-    }
-
-    private ChestButton toggle(Material material, String hex, String label, String description,
-                               boolean on, Consumer<Player> handler) {
-        Lore lore = new Lore();
-        lore.wrap("<gray>" + description);
-        lore.addEmpty();
-        lore.add(on ? Strings.text("menu.npc-edit-menu.toggle.on") : Strings.text("menu.npc-edit-menu.toggle.off"));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.npc-edit-menu.toggle.cta"));
-        ItemBuilder2 builder = MenuStack.of(material).hideFlags().name(MiniText.mm("<" + hex + ">" + label)).lore(lore);
-        if (on) {
-            builder.glowing();
-        }
-        ItemStack item = builder.build();
-        return new TileButton(item, player -> { Sounds.success(player); handler.accept(player); });
-    }
-
-    /** The chat record of a switch flipped on the edit menu; the tile alone shows nothing once the menu closes. */
-    private static void toggled(Player player, String labelKey, boolean on) {
-        Msg.changed(player, on ? Msg.SUCCESS : Msg.WARN, "menu.npc-edit-menu.feedback.subject",
-                on ? "menu.npc-edit-menu.feedback.toggle-on" : "menu.npc-edit-menu.feedback.toggle-off",
-                "setting", Strings.text(player, labelKey));
-    }
-
-    private ChestButton action(Material material, String hex, String label, Consumer<Lore> loreBuilder, Consumer<Player> handler) {
-        Lore lore = new Lore();
-        loreBuilder.accept(lore);
-        ItemStack item = MenuStack.of(material, MiniText.mm("<" + hex + ">" + label), lore);
-        return new TileButton(item, handler);
-    }
-
-    private ItemStack closeTile() {
-        return MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("menu.npc-edit-menu.close.name")), new Lore());
+        Msg.banner(player, Msg.SUCCESS, t("pickup.banner-subject"), t("pickup.banner-detail", "name", pretty));
     }
 
     @Override
