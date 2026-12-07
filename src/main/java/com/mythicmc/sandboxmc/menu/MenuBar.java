@@ -40,6 +40,12 @@ final class MenuBar {
         return MenuStack.of(material, MiniText.mm(nameMM), lore);
     }
 
+    /** A tile that glows while {@code glow}, the usual mark of a setting that is on or chosen. */
+    static ItemStack tile(Material material, String nameMM, Lore lore, boolean glow) {
+        ItemBuilder2 builder = MenuStack.of(material).hideFlags().name(MiniText.mm(nameMM)).lore(lore);
+        return (glow ? builder.glowing() : builder).build();
+    }
+
     /** One lore line per string; an empty string is a blank line. */
     static Lore lines(String... lines) {
         return append(new Lore(), lines);
