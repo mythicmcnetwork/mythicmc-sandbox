@@ -140,7 +140,7 @@ public final class HouseManager {
         // commits under, or the player lands in a world that is being unregistered.
         return loaded.compute(key(owner, slot), (k, current) -> {
             if (deleting.contains(k)) throw new IllegalStateException("Sandbox is being deleted");
-            Path dir = root.resolve(owner.toString()).resolve(Integer.toString(slot));
+            Path dir = dir(owner, slot);
             evicting.remove(k);
             emptySince.remove(k);
             if (current != null) {
@@ -171,13 +171,6 @@ public final class HouseManager {
                 }
             }
         });
-    }
-    /** The saved member list of a sandbox, read from disk without loading it. Reading touches disk, call off-tick. */
-    public HouseMembers storedMembers(UUID owner, int slot) {
-        if (!isValidSlot(slot)) {
-            throw new IllegalArgumentException("slot must be 1.." + MAX_SLOTS);
-        }
-        return HouseMembers.load(root.resolve(owner.toString()).resolve(Integer.toString(slot)));
     }
 
     public int pendingPreparations() {
@@ -300,7 +293,7 @@ public final class HouseManager {
             done.accept(false);
             return;
         }
-        Path dir = root.resolve(owner.toString()).resolve(Integer.toString(slot));
+        Path dir = dir(owner, slot);
         if (!Files.isDirectory(dir)) {
             done.accept(false);
             return;
@@ -381,53 +374,53 @@ public final class HouseManager {
         if (!Files.isDirectory(root)) {
             return;
         }
-        long cutoff = System.currentTimeMillis() - KEEP_DELETED.toMillis();
+        long now = System.currentTimeMillis();
         try (java.util.stream.Stream<Path> ownerDirs = Files.list(root)) {
-            ownerDirs.forEach(ownerDir -> {
-                if (parseUuid(ownerDir.getFileName().toString()) == null) {
-                    return;
-                }
-                Path archive = ownerDir.resolve(ARCHIVE_DIR);
-                if (!Files.isDirectory(archive)) {
-                    return;
-                }
-                try (java.util.stream.Stream<Path> entries = Files.list(archive)) {
-                    entries.filter(entry -> deletedAt(entry) < cutoff).forEach(HouseManager::removeTree);
-                } catch (IOException e) {
-                    LOGGER.warn("Failed to read the archive at {}: {}", archive, e.getMessage());
-                }
-            });
+            ownerDirs.filter(ownerDir -> parseUuid(ownerDir.getFileName().toString()) != null)
+                    .forEach(ownerDir -> purgeArchive(ownerDir.resolve(ARCHIVE_DIR), now - KEEP_DELETED.toMillis(), now));
         } catch (IOException e) {
             LOGGER.warn("Failed to scan for archived sandboxes: {}", e.getMessage());
         }
     }
 
     /**
-     * Read from the name, not file times, which a backup or restore rewrites. An unreadable name counts as just now
-     * and is kept.
+     * Removes every archived entry ("<name>-<deleted millis>") deleted before the cutoff. The time is read from the
+     * name, not file times, which a backup or restore rewrites; an unreadable name counts as now and is kept. Shared
+     * with deleted worlds. Disk-bound: never call this on the tick.
      */
-    private static long deletedAt(Path archived) {
-        String name = archived.getFileName().toString();
-        int dash = name.indexOf('-');
-        if (dash >= 0) {
-            try {
-                return Long.parseLong(name.substring(dash + 1));
-            } catch (NumberFormatException e) {
-                // fall through: an unrecognised name keeps its plot rather than losing it
-            }
+    public static void purgeArchive(Path archive, long cutoff, long now) {
+        if (!Files.isDirectory(archive)) {
+            return;
         }
-        return System.currentTimeMillis();
+        try (java.util.stream.Stream<Path> entries = Files.list(archive)) {
+            for (Path entry : entries.toList()) {
+                if (deletedAt(entry, now) < cutoff) {
+                    removeTree(entry);
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.warn("Failed to read the archive at {}: {}", archive, e.getMessage());
+        }
+    }
+
+    private static long deletedAt(Path archived, long now) {
+        String name = archived.getFileName().toString();
+        try {
+            return Long.parseLong(name.substring(name.lastIndexOf('-') + 1));
+        } catch (NumberFormatException e) {
+            LOGGER.warn("Keeping archived {}: no delete time in its name", archived);
+            return now;
+        }
     }
 
     private static void removeTree(Path dir) {
         try (java.util.stream.Stream<Path> tree = Files.walk(dir)) {
-            List<Path> deepestFirst = tree.sorted(java.util.Comparator.reverseOrder()).toList();
-            for (Path path : deepestFirst) {
+            for (Path path : tree.sorted(java.util.Comparator.reverseOrder()).toList()) {
                 Files.deleteIfExists(path);
             }
-            LOGGER.info("Purged archived sandbox {}", dir);
+            LOGGER.info("Purged archived {}", dir);
         } catch (IOException e) {
-            LOGGER.warn("Failed to purge archived sandbox {}: {}", dir, e.getMessage());
+            LOGGER.warn("Failed to purge archived {}: {}", dir, e.getMessage());
         }
     }
 
@@ -459,8 +452,7 @@ public final class HouseManager {
             if (!Files.isDirectory(dir)) {
                 continue;
             }
-            House live = loaded.get(key(owner, slot));
-            HouseSettings settings = live != null ? live.settings() : HouseSettings.load(dir, slot);
+            HouseSettings settings = settingsAt(owner, slot);
             result.add(new HouseSummary(slot, settings.name(), settings.icon(), settings.publish()));
         }
         return result;
@@ -478,7 +470,7 @@ public final class HouseManager {
         if (owner.equals(viewer) || adminBypass) {
             return true;
         }
-        Path dir = root.resolve(owner.toString()).resolve(Integer.toString(slot));
+        Path dir = dir(owner, slot);
         House live = loaded.get(key(owner, slot));
         // An invite only exists on a loaded sandbox; there is nothing on disk to consult.
         if (live != null && live.invites().contains(viewer)) {
@@ -487,41 +479,18 @@ public final class HouseManager {
         if ((live != null ? live.members() : HouseMembers.load(dir)).isMember(viewer)) {
             return true;
         }
-        HouseSettings settings = live != null ? live.settings() : HouseSettings.load(dir, slot);
-        return settings.publish().isPublic();
+        return settingsAt(owner, slot).publish().isPublic();
     }
 
     /** Oldest submission first. Disk walk: call off the tick. */
     public List<PendingReview> pendingReview() {
         List<PendingReview> pending = new ArrayList<>();
-        if (!Files.isDirectory(root)) {
-            return pending;
-        }
-        try (java.util.stream.Stream<Path> ownerDirs = Files.list(root)) {
-            ownerDirs.forEach(ownerDir -> {
-                if (!Files.isDirectory(ownerDir)) {
-                    return;
-                }
-                UUID owner = parseUuid(ownerDir.getFileName().toString());
-                if (owner == null) {
-                    return;
-                }
-                for (int slot = 1; slot <= MAX_SLOTS; slot++) {
-                    Path dir = ownerDir.resolve(Integer.toString(slot));
-                    if (!Files.isDirectory(dir)) {
-                        continue;
-                    }
-                    House live = loaded.get(key(owner, slot));
-                    HouseSettings settings = live != null ? live.settings() : HouseSettings.load(dir, slot);
-                    if (settings.publish() == PublishState.PENDING) {
-                        pending.add(new PendingReview(owner, slot, settings.name(), settings.icon(),
-                                settings.submittedAt()));
-                    }
-                }
-            });
-        } catch (IOException e) {
-            LOGGER.warn("Failed to scan houses for the review queue: {}", e.getMessage());
-        }
+        forEachSlotDir("the review queue", (owner, slot, dir) -> {
+            HouseSettings settings = settingsAt(owner, slot);
+            if (settings.publish() == PublishState.PENDING) {
+                pending.add(new PendingReview(owner, slot, settings.name(), settings.icon(), settings.submittedAt()));
+            }
+        });
         pending.sort(java.util.Comparator.comparingLong(PendingReview::submittedAt));
         return pending;
     }
@@ -530,15 +499,10 @@ public final class HouseManager {
      * Writes through live settings when loaded so an owner inside sees it without a reload, else straight to disk.
      */
     public boolean review(UUID owner, int slot, PublishState verdict, String note) {
-        if (owner == null) {
+        if (owner == null || !Files.isDirectory(dir(owner, slot))) {
             return false;
         }
-        Path dir = root.resolve(owner.toString()).resolve(Integer.toString(slot));
-        if (!Files.isDirectory(dir)) {
-            return false;
-        }
-        House live = loaded.get(key(owner, slot));
-        HouseSettings settings = live != null ? live.settings() : HouseSettings.load(dir, slot);
+        HouseSettings settings = settingsAt(owner, slot);
         settings.setPublish(verdict);
         settings.setReviewNote(note == null ? "" : note);
         // Stamp the approval: New This Week counts from the day it appears, not the day it was sent in.
@@ -563,25 +527,15 @@ public final class HouseManager {
         if (owner == null) {
             return null;
         }
-        House live = loaded.get(key(owner, slot));
-        if (live != null) {
-            return live.settings();
-        }
-        Path dir = root.resolve(owner.toString()).resolve(Integer.toString(slot));
-        return Files.isDirectory(dir) ? HouseSettings.load(dir, slot) : null;
+        return loaded.containsKey(key(owner, slot)) || Files.isDirectory(dir(owner, slot)) ? settingsAt(owner, slot) : null;
     }
 
     /** Separate from the paid featured window: one is an opinion, the other a purchase. */
     public Boolean toggleStaffPick(UUID owner, int slot) {
-        if (owner == null) {
+        if (owner == null || !Files.isDirectory(dir(owner, slot))) {
             return null;
         }
-        Path dir = root.resolve(owner.toString()).resolve(Integer.toString(slot));
-        if (!Files.isDirectory(dir)) {
-            return null;
-        }
-        House live = loaded.get(key(owner, slot));
-        HouseSettings settings = live != null ? live.settings() : HouseSettings.load(dir, slot);
+        HouseSettings settings = settingsAt(owner, slot);
         boolean now = !settings.staffPick();
         settings.setStaffPick(now);
         settings.save();
@@ -593,13 +547,7 @@ public final class HouseManager {
         return loaded.values();
     }
 
-    /** Disk-bound walk over every owner: call off the tick. */
-    public List<PublicListing> browsePublic(int limit) {
-        List<PublicListing> full = cachedPublic();
-        return limit > 0 && full.size() > limit ? new ArrayList<>(full.subList(0, limit)) : full;
-    }
-
-    /** Uncapped; one scan feeds every browser category. Off the tick. */
+    /** One scan feeds every browser category. Disk-bound walk over every owner: call off the tick. */
     public List<PublicListing> browseAll() {
         return cachedPublic();
     }
@@ -629,39 +577,18 @@ public final class HouseManager {
     private List<PublicListing> scanPublic() {
         long now = System.currentTimeMillis();
         List<PublicListing> listings = new ArrayList<>();
-        if (!Files.isDirectory(root)) {
-            return listings;
-        }
-        try (java.util.stream.Stream<Path> ownerDirs = Files.list(root)) {
-            ownerDirs.forEach(ownerDir -> {
-                if (!Files.isDirectory(ownerDir)) {
-                    return;
-                }
-                UUID owner = parseUuid(ownerDir.getFileName().toString());
-                if (owner == null) {
-                    return;
-                }
-                for (int slot = 1; slot <= MAX_SLOTS; slot++) {
-                    Path dir = ownerDir.resolve(Integer.toString(slot));
-                    if (!Files.isDirectory(dir)) {
-                        continue;
-                    }
-                    House live = loaded.get(key(owner, slot));
-                    HouseSettings settings = live != null ? live.settings() : HouseSettings.load(dir, slot);
-                    if (!settings.publish().isPublic()) {
-                        continue;
-                    }
-                    int visits = live != null
-                            ? live.guestbook().size()
-                            : com.mythicmc.sandboxmc.guestbook.Guestbook.load(dir).size();
-                    listings.add(new PublicListing(owner, slot, settings.name(), settings.icon(),
-                            visits, settings.starBank(), settings.isFeatured(now), settings.category(),
-                            settings.staffPick(), settings.publishedAt()));
-                }
-            });
-        } catch (IOException e) {
-            LOGGER.warn("Failed to scan houses for the public browser: {}", e.getMessage());
-        }
+        forEachSlotDir("the public browser", (owner, slot, dir) -> {
+            House live = loaded.get(key(owner, slot));
+            HouseSettings settings = settingsAt(owner, slot);
+            if (settings.publish().isPublic()) {
+                int visits = live != null
+                        ? live.guestbook().size()
+                        : com.mythicmc.sandboxmc.guestbook.Guestbook.load(dir).size();
+                listings.add(new PublicListing(owner, slot, settings.name(), settings.icon(),
+                        visits, settings.starBank(), settings.isFeatured(now), settings.category(),
+                        settings.staffPick(), settings.publishedAt()));
+            }
+        });
         listings.sort(java.util.Comparator
                 .comparing(PublicListing::featured).reversed()
                 .thenComparing(java.util.Comparator.comparingInt(PublicListing::stars).reversed())
@@ -670,7 +597,7 @@ public final class HouseManager {
         return listings;
     }
 
-    private static UUID parseUuid(String value) {
+    static UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException | NullPointerException e) {
@@ -698,6 +625,43 @@ public final class HouseManager {
     /** One house's save must never abort the sweep over the rest: log it and carry on. */
     private static void saveQuietly(House house, java.util.function.Consumer<House> how) {
         Saves.step("house " + house.owner() + "/" + house.slot(), () -> how.accept(house));
+    }
+
+    private Path dir(UUID owner, int slot) {
+        return root.resolve(owner.toString()).resolve(Integer.toString(slot));
+    }
+
+    /** Live settings when the house is loaded (an unsaved rename shows), else read from disk. */
+    private HouseSettings settingsAt(UUID owner, int slot) {
+        House live = loaded.get(key(owner, slot));
+        return live != null ? live.settings() : HouseSettings.load(dir(owner, slot), slot);
+    }
+
+    /** Every sandbox slot directory on disk, owner by owner. Disk walk: call off the tick. */
+    private void forEachSlotDir(String what, SlotVisitor visit) {
+        if (!Files.isDirectory(root)) {
+            return;
+        }
+        try (java.util.stream.Stream<Path> ownerDirs = Files.list(root)) {
+            ownerDirs.forEach(ownerDir -> {
+                UUID owner = parseUuid(ownerDir.getFileName().toString());
+                if (owner == null || !Files.isDirectory(ownerDir)) {
+                    return;
+                }
+                for (int slot = 1; slot <= MAX_SLOTS; slot++) {
+                    Path dir = ownerDir.resolve(Integer.toString(slot));
+                    if (Files.isDirectory(dir)) {
+                        visit.visit(owner, slot, dir);
+                    }
+                }
+            });
+        } catch (IOException e) {
+            LOGGER.warn("Failed to scan houses for {}: {}", what, e.getMessage());
+        }
+    }
+
+    private interface SlotVisitor {
+        void visit(UUID owner, int slot, Path dir);
     }
 
     private static String key(UUID owner, int slot) {

@@ -1,15 +1,9 @@
 package com.mythicmc.sandboxmc.house;
 
 import com.mythicmc.sandboxmc.text.Strings;
-import com.mythicmc.sandboxmc.util.AtomicWrite;
-import com.google.gson.Gson;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.item.Material;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
@@ -18,8 +12,6 @@ import java.nio.file.Path;
  */
 public final class HouseSettings {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(HouseSettings.class);
-    private static final Gson GSON = new Gson();
     private static final String DEFAULT_ICON = "minecraft:oak_door";
     /** Max visible name length (colour codes don't count, see Text.visibleLength). */
     public static final int MAX_NAME_LENGTH = 32;
@@ -59,17 +51,8 @@ public final class HouseSettings {
 
     public static HouseSettings load(Path houseDir, int slot) {
         Path file = houseDir.resolve("settings.json");
-        HouseSettings settings = new HouseSettings();
-        if (Files.exists(file)) {
-            try {
-                HouseSettings loaded = GSON.fromJson(Files.readString(file), HouseSettings.class);
-                if (loaded != null) {
-                    settings = loaded;
-                }
-            } catch (IOException | RuntimeException e) {
-                LOGGER.warn("Failed to read settings from {}: {}", file, e.getMessage());
-            }
-        }
+        HouseSettings loaded = JsonFile.read(file, HouseSettings.class);
+        HouseSettings settings = loaded == null ? new HouseSettings() : loaded;
         if (settings.name == null || settings.name.isBlank()) {
             settings.name = Strings.text("house.house-settings.default-name", "slot", slot);
         }
@@ -90,17 +73,7 @@ public final class HouseSettings {
     }
 
     public boolean save() {
-        if (file == null) {
-            return true;
-        }
-        try {
-            Files.createDirectories(file.getParent());
-            AtomicWrite.writeString(file, GSON.toJson(this));
-            return true;
-        } catch (IOException e) {
-            LOGGER.error("Failed to write settings to {}: {}", file, e.getMessage());
-            return false;
-        }
+        return file == null || JsonFile.write(file, this, HouseSettings.class);
     }
 
     public String name() {

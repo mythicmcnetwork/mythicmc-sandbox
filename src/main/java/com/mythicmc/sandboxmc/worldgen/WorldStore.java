@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.mythicmc.sandboxmc.engine.ActionInstance;
 import com.mythicmc.sandboxmc.npc.dialogue.Dialogue;
+import com.mythicmc.sandboxmc.house.HouseManager;
 import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.util.AtomicWrite;
 import com.mythicmc.sandboxmc.util.Saves;
@@ -267,37 +268,7 @@ public final class WorldStore {
     }
 
     void purgeDeleted(long nowMillis) {
-        Path archive = worldsDir.resolve(ARCHIVE_DIR);
-        if (!Files.isDirectory(archive)) {
-            return;
-        }
-        long cutoff = nowMillis - KEEP_DELETED.toMillis();
-        try (Stream<Path> entries = Files.list(archive)) {
-            for (Path entry : (Iterable<Path>) entries::iterator) {
-                if (deletedAt(entry, nowMillis) >= cutoff) continue;
-                try (Stream<Path> tree = Files.walk(entry)) {
-                    for (Path path : tree.sorted(java.util.Comparator.reverseOrder()).toList()) {
-                        Files.deleteIfExists(path);
-                    }
-                }
-                LOGGER.info("Purged archived world {}", entry);
-            }
-        } catch (IOException e) {
-            LOGGER.warn("Failed to purge archived worlds in {}: {}", archive, e.getMessage());
-        }
-    }
-
-    private static long deletedAt(Path archived, long nowMillis) {
-        String name = archived.getFileName().toString();
-        int dash = name.lastIndexOf('-');
-        if (dash >= 0) {
-            try {
-                return Long.parseLong(name.substring(dash + 1));
-            } catch (NumberFormatException e) {
-                LOGGER.warn("Keeping archived world {}: no delete time in its name", archived);
-            }
-        }
-        return nowMillis;
+        HouseManager.purgeArchive(worldsDir.resolve(ARCHIVE_DIR), nowMillis - KEEP_DELETED.toMillis(), nowMillis);
     }
 
     public boolean reseed(String id, long newSeed) {
@@ -411,21 +382,13 @@ public final class WorldStore {
         return count;
     }
 
-    /** Every player may create worlds, up to {@link #PER_PLAYER}. */
-    public boolean mayUse(Player player) {
-        return player != null;
-    }
-
     /** Admin mode sees every world; others their own plus the network worlds. */
     public boolean mayEnter(Player player, WorldInstance world) {
-        if (AdminMode.isActive(player)) {
-            return true;
-        }
-        return mayUse(player) && (world.ownerUuid == null || isOwner(player, world));
+        return AdminMode.isActive(player) || world.ownerUuid == null || isOwner(player, world);
     }
 
     public boolean mayManage(Player player, WorldInstance world) {
-        return AdminMode.isActive(player) || (mayUse(player) && isOwner(player, world));
+        return AdminMode.isActive(player) || isOwner(player, world);
     }
 
     public static boolean isOwner(Player player, WorldInstance world) {

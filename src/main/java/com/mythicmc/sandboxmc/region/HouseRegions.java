@@ -1,14 +1,9 @@
 package com.mythicmc.sandboxmc.region;
 
-import com.mythicmc.sandboxmc.util.AtomicWrite;
-import com.google.gson.Gson;
+import com.mythicmc.sandboxmc.house.JsonFile;
 import com.google.gson.reflect.TypeToken;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
 import java.lang.reflect.Type;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -24,8 +19,6 @@ import java.util.Map;
  */
 public final class HouseRegions {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(HouseRegions.class);
-    private static final Gson GSON = new Gson();
     private static final Type MAP_TYPE = new TypeToken<LinkedHashMap<String, Region>>() {}.getType();
 
     public static final int MAX_REGIONS = 30;
@@ -61,20 +54,14 @@ public final class HouseRegions {
 
     private Map<String, Region> load() {
         Map<String, Region> out = new LinkedHashMap<>();
-        if (Files.exists(file)) {
-            try {
-                Map<String, Region> loaded = GSON.fromJson(Files.readString(file), MAP_TYPE);
-                if (loaded != null) {
-                    loaded.forEach((k, v) -> {
-                        if (k != null && v != null && v.name != null) {
-                            v.afterLoad();
-                            out.put(k.toLowerCase(Locale.ROOT), v);
-                        }
-                    });
+        Map<String, Region> loaded = JsonFile.read(file, MAP_TYPE);
+        if (loaded != null) {
+            loaded.forEach((k, v) -> {
+                if (k != null && v != null && v.name != null) {
+                    v.afterLoad();
+                    out.put(k.toLowerCase(Locale.ROOT), v);
                 }
-            } catch (IOException | RuntimeException e) {
-                LOGGER.warn("Failed to read regions from {}: {}", file, e.getMessage());
-            }
+            });
         }
         return out;
     }
@@ -167,13 +154,6 @@ public final class HouseRegions {
 
     public synchronized boolean save() {
         ordered = null;
-        try {
-            Files.createDirectories(file.getParent());
-            AtomicWrite.writeString(file, GSON.toJson(regions, MAP_TYPE));
-            return true;
-        } catch (IOException e) {
-            LOGGER.warn("Failed to write regions to {}: {}", file, e.getMessage());
-            return false;
-        }
+        return JsonFile.write(file, regions, MAP_TYPE);
     }
 }

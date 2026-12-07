@@ -1,14 +1,8 @@
 package com.mythicmc.sandboxmc.house;
 
-import com.mythicmc.sandboxmc.util.AtomicWrite;
-import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
 import java.lang.reflect.Type;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,8 +15,6 @@ import java.util.List;
  */
 public final class StoredNpcStore {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(StoredNpcStore.class);
-    private static final Gson GSON = new Gson();
     private static final Type LIST_TYPE = new TypeToken<List<StoredNpc>>() {}.getType();
 
     public record StoredNpc(String id, EntitySnapshot snapshot) {
@@ -58,24 +50,11 @@ public final class StoredNpcStore {
     }
 
     private List<StoredNpc> load() {
-        if (!Files.exists(file)) {
-            return new ArrayList<>();
-        }
-        try {
-            List<StoredNpc> loaded = GSON.fromJson(Files.readString(file), LIST_TYPE);
-            return loaded == null ? new ArrayList<>() : new ArrayList<>(loaded);
-        } catch (IOException | RuntimeException e) {
-            LOGGER.warn("Failed to read stored NPCs from {}: {}", file, e.getMessage());
-            return new ArrayList<>();
-        }
+        List<StoredNpc> loaded = JsonFile.read(file, LIST_TYPE);
+        return loaded == null ? new ArrayList<>() : new ArrayList<>(loaded);
     }
 
     private void save() {
-        try {
-            Files.createDirectories(file.getParent());
-            AtomicWrite.writeString(file, GSON.toJson(entries, LIST_TYPE));
-        } catch (IOException e) {
-            LOGGER.error("Failed to write stored NPCs to {}: {}", file, e.getMessage());
-        }
+        JsonFile.write(file, entries, LIST_TYPE);
     }
 }

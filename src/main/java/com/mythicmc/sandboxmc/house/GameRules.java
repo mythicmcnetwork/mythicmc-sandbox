@@ -1,22 +1,16 @@
 package com.mythicmc.sandboxmc.house;
 
-import com.mythicmc.sandboxmc.util.AtomicWrite;
-import com.google.gson.Gson;
-import net.minestom.server.entity.GameMode;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.mythicmc.sandboxmc.build.support.EnumQuery;
+import java.util.Objects;
 
-import java.io.IOException;
-import java.nio.file.Files;
+import net.minestom.server.entity.GameMode;
+
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
 /** Stored choice only; enforcement is in GameRuleService. */
 public final class GameRules {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(GameRules.class);
-    private static final Gson GSON = new Gson();
 
     private static final GameMode DEFAULT_GAMEMODE = GameMode.ADVENTURE;
 
@@ -31,17 +25,8 @@ public final class GameRules {
 
     public static GameRules load(Path houseDir) {
         Path file = houseDir.resolve("gamerules.json");
-        GameRules config = new GameRules();
-        if (Files.exists(file)) {
-            try {
-                GameRules loaded = GSON.fromJson(Files.readString(file), GameRules.class);
-                if (loaded != null) {
-                    config = loaded;
-                }
-            } catch (IOException | RuntimeException e) {
-                LOGGER.warn("Failed to read gamerules from {}: {}", file, e.getMessage());
-            }
-        }
+        GameRules loaded = JsonFile.read(file, GameRules.class);
+        GameRules config = loaded == null ? new GameRules() : loaded;
         if (config.rules == null) {
             config.rules = new HashMap<>();
         }
@@ -56,17 +41,7 @@ public final class GameRules {
     }
 
     public boolean save() {
-        if (file == null) {
-            return true;
-        }
-        try {
-            Files.createDirectories(file.getParent());
-            AtomicWrite.writeString(file, GSON.toJson(this));
-            return true;
-        } catch (IOException e) {
-            LOGGER.error("Failed to write gamerules to {}: {}", file, e.getMessage());
-            return false;
-        }
+        return file == null || JsonFile.write(file, this, GameRules.class);
     }
 
     public boolean enabled(GameRule rule) {
@@ -84,11 +59,7 @@ public final class GameRules {
     }
 
     public GameMode defaultGamemode() {
-        try {
-            return GameMode.valueOf(defaultGamemode);
-        } catch (IllegalArgumentException e) {
-            return DEFAULT_GAMEMODE;
-        }
+        return Objects.requireNonNullElse(EnumQuery.byKey(GameMode.class, defaultGamemode), DEFAULT_GAMEMODE);
     }
 
     public GameMode cycleGamemode() {

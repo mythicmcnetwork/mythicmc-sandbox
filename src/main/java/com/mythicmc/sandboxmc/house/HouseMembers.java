@@ -3,12 +3,9 @@ package com.mythicmc.sandboxmc.house;
 import com.google.gson.Gson;
 import com.mythicmc.sandboxmc.permission.Capability;
 import com.mythicmc.sandboxmc.permission.MemberRole;
-import com.mythicmc.sandboxmc.util.AtomicWrite;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -26,7 +23,6 @@ import java.util.UUID;
 public final class HouseMembers {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(HouseMembers.class);
-    private static final Gson GSON = new Gson();
 
     // member uuid -> role enum name; LinkedHashMap keeps the owner's add order.
     private Map<String, String> roles = new LinkedHashMap<>();
@@ -41,17 +37,8 @@ public final class HouseMembers {
 
     public static HouseMembers load(Path houseDir) {
         Path file = houseDir.resolve("members.json");
-        HouseMembers members = new HouseMembers();
-        if (Files.exists(file)) {
-            try {
-                HouseMembers loaded = GSON.fromJson(Files.readString(file), HouseMembers.class);
-                if (loaded != null) {
-                    members = loaded;
-                }
-            } catch (IOException | RuntimeException e) {
-                LOGGER.warn("Failed to read members from {}: {}", file, e.getMessage());
-            }
-        }
+        HouseMembers loaded = JsonFile.read(file, HouseMembers.class);
+        HouseMembers members = loaded == null ? new HouseMembers() : loaded;
         // Gson leaves a field absent from the JSON as null, so both maps need a floor before use.
         if (members.roles == null) {
             members.roles = new LinkedHashMap<>();
@@ -94,23 +81,13 @@ public final class HouseMembers {
     }
 
     public synchronized boolean save() {
-        if (file == null) {
-            return true;
-        }
-        try {
-            Files.createDirectories(file.getParent());
-            AtomicWrite.writeString(file, GSON.toJson(this));
-            return true;
-        } catch (IOException e) {
-            LOGGER.error("Failed to write members to {}: {}", file, e.getMessage());
-            return false;
-        }
+        return file == null || JsonFile.write(file, this, HouseMembers.class);
     }
 
     public synchronized List<UUID> members() {
         List<UUID> out = new ArrayList<>(roles.size());
         for (String key : roles.keySet()) {
-            UUID uuid = parse(key);
+            UUID uuid = HouseManager.parseUuid(key);
             if (uuid != null) {
                 out.add(uuid);
             }
@@ -190,14 +167,6 @@ public final class HouseMembers {
     private static Capability capability(String name) {
         try {
             return Capability.valueOf(name);
-        } catch (IllegalArgumentException | NullPointerException e) {
-            return null;
-        }
-    }
-
-    private static UUID parse(String value) {
-        try {
-            return UUID.fromString(value);
         } catch (IllegalArgumentException | NullPointerException e) {
             return null;
         }
