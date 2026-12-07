@@ -1,26 +1,24 @@
 package com.mythicmc.sandboxmc.menu;
 
-import com.mythicmc.sandboxmc.permission.Gates;
-import com.mythicmc.sandboxmc.core.gui.ChestButton;
+import com.mythicmc.sandboxmc.build.support.Pitch;
+import com.mythicmc.sandboxmc.chat.ChatInput;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
 import com.mythicmc.sandboxmc.core.gui.Cta;
-import com.mythicmc.sandboxmc.core.gui.util.Lore;
-import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.builtin.StaticButton;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
-import com.mythicmc.sandboxmc.build.support.Pitch;
-import com.mythicmc.sandboxmc.chat.ChatInput;
+import com.mythicmc.sandboxmc.core.gui.util.Lore;
+import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.core.hologram.Hologram;
+import com.mythicmc.sandboxmc.core.text.RichText;
 import com.mythicmc.sandboxmc.permission.Capability;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.text.Strings;
-import com.mythicmc.sandboxmc.core.text.RichText;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextColor;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
@@ -29,26 +27,22 @@ import net.minestom.server.sound.SoundEvent;
 import java.util.List;
 import java.util.function.Consumer;
 
-public final class HologramEditMenu extends ChestMenu {
+final class HologramEditMenu extends ChestMenu {
 
-    private static final int[] SLOTS = contentSlots();
-
-    private static final int PREVIEW_SLOT = 4;
-
-    private static final float FX_VOLUME = 0.7f;
+    private static final String K = "menu.hologram-edit-menu.";
 
     private final Hologram hologram;
     private final String backLabel;
     private final Consumer<Player> back;
 
-    public HologramEditMenu(Hologram hologram, String backLabel, Consumer<Player> back) {
-        super(Strings.text("menu.hologram-edit-menu.title"), sizeFor(hologram));
+    HologramEditMenu(Hologram hologram, String backLabel, Consumer<Player> back) {
+        super(Strings.text(K + "title"), sizeFor(hologram));
         this.hologram = hologram;
         this.backLabel = backLabel;
         this.back = back;
     }
 
-    public void open(Player player) {
+    void open(Player player) {
         display(player);
     }
 
@@ -58,103 +52,60 @@ public final class HologramEditMenu extends ChestMenu {
 
     private static ChestSize sizeFor(Hologram hologram) {
         int tiles = Math.min(hologram.size(), Hologram.MAX_LINES) + 1;
-        if (tiles <= 7) {
-            return ChestSize.FOUR;
-        }
-        return tiles <= 14 ? ChestSize.FIVE : ChestSize.SIX;
+        return tiles <= 7 ? ChestSize.FOUR : tiles <= 14 ? ChestSize.FIVE : ChestSize.SIX;
+    }
+
+    /** The i-th tile of the 7-wide grid that starts at the second row. */
+    private static int slot(int i) {
+        return 10 + i / 7 * 9 + i % 7;
     }
 
     @Override
     protected void registerButtons() {
-        reg(PREVIEW_SLOT, new StaticButton(previewTile()));
-
         List<String> lines = hologram.lines();
+        reg(4, new StaticButton(previewTile(lines)));
         for (int i = 0; i < lines.size(); i++) {
-            reg(SLOTS[i], lineButton(i, lines.get(i)));
+            reg(slot(i), lineButton(i, lines.get(i)));
         }
-
         // A full hologram keeps the add tile and says so, instead of making it vanish.
-        reg(SLOTS[lines.size()], hologram.isFull()
-                ? TileButton.any(fullTile(), this::refuseAdd)
-                : TileButton.any(addTile(lines.size()), this::promptAdd));
-
-        reg(size.bottomCenter() - 1, TileButton.any(
-                MenuBar.back(backLabel),
-                back::accept));
-
-        reg(size.bottomCenter(), TileButton.any(
-                MenuBar.close(),
-                Player::closeInventory));
-
+        String count = Strings.text(K + "lines-count", "count", lines.size(), "max", Hologram.MAX_LINES);
+        reg(slot(lines.size()), hologram.isFull()
+                ? TileButton.any(MenuBar.tile(Material.WRITABLE_BOOK, Strings.text(K + "full.title"),
+                        MenuBar.wrapped(Strings.text(K + "full.desc"), "", count, "",
+                                Cta.blocked(Strings.text(K + "full.reason")))), this::refuseAdd)
+                : TileButton.any(MenuBar.tile(Material.WRITABLE_BOOK, Strings.text(K + "add.title"),
+                        MenuBar.wrapped(Strings.text(K + "add.desc"), "", count, "",
+                                Cta.click(Strings.text(K + "add.action")))), this::promptAdd));
+        reg(size.bottomCenter() - 1, TileButton.any(MenuBar.back(backLabel), back));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
         // Wired here so an NPC's label and a placed hologram get the same settings.
-        Lore styleLore = new Lore();
-        styleLore.wrap(Strings.text("menu.hologram-edit-menu.appearance.desc"));
-        styleLore.addEmpty();
-        styleLore.add(Cta.click(Strings.text("menu.hologram-edit-menu.appearance.open-action")));
-        reg(size.bottomCenter() + 1, TileButton.any(
-                MenuStack.of(Material.ITEM_FRAME, MiniText.mm(Strings.text("menu.hologram-edit-menu.appearance.title")), styleLore),
-                player -> new HologramStyleMenu(hologram, Capability.DECOR, Strings.text("menu.hologram-edit-menu.title"),
-                        this::reopen).open(player)));
-
-        reg(size.bottomCenter() + 2, new StaticButton(formattingTile()));
-    }
-
-    private static ItemStack formattingTile() {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("menu.hologram-edit-menu.formatting.intro"));
-        lore.addEmpty();
-        List<String> legend = Strings.lines("menu.hologram-edit-menu.formatting.legend");
-        for (String line : legend) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.wrap(Strings.text("menu.hologram-edit-menu.formatting.gradient-note"));
-        return MenuStack.of(Material.BOOK, MiniText.mm(Strings.text("menu.hologram-edit-menu.formatting.title")), lore);
+        reg(size.bottomCenter() + 1, TileButton.any(MenuBar.tile(Material.ITEM_FRAME, Strings.text(K + "appearance.title"),
+                        MenuBar.wrapped(Strings.text(K + "appearance.desc"), "",
+                                Cta.click(Strings.text(K + "appearance.open-action")))),
+                player -> new HologramStyleMenu(hologram, Strings.text(K + "title"), this::reopen).open(player)));
+        reg(size.bottomCenter() + 2, new StaticButton(MenuBar.tile(Material.BOOK, Strings.text(K + "formatting.title"),
+                MenuBar.wrapped(Strings.text(K + "formatting.intro"), "")
+                        .add(MenuBar.block(K + "formatting.legend", ""))
+                        .wrap(Strings.text(K + "formatting.gradient-note")))));
     }
 
     /** The whole hologram in reading order (top to bottom); the line tiles run left to right. */
-    private ItemStack previewTile() {
-        List<String> lines = hologram.lines();
+    private static ItemStack previewTile(List<String> lines) {
         Lore lore = new Lore();
         if (lines.isEmpty()) {
-            lore.add(Strings.text("menu.hologram-edit-menu.preview.empty"));
-        } else {
-            for (String line : lines) {
-                lore.add(line == null || line.isBlank()
-                        ? MiniText.mm(Strings.text("menu.hologram-edit-menu.preview.empty-line"))
-                        : RichText.render(line));
-            }
+            lore.add(Strings.text(K + "preview.empty"));
         }
-        lore.addEmpty();
-        lore.add(Strings.text("menu.hologram-edit-menu.lines-count",
-                "count", lines.size(), "max", Hologram.MAX_LINES));
-        return MenuStack.of(Material.NAME_TAG, MiniText.mm(Strings.text("menu.hologram-edit-menu.preview.title")), lore);
+        lines.forEach(line -> lore.add(render(line, "preview.empty-line")));
+        lore.addEmpty().add(Strings.text(K + "lines-count", "count", lines.size(), "max", Hologram.MAX_LINES));
+        return MenuBar.tile(Material.NAME_TAG, Strings.text(K + "preview.title"), lore);
     }
 
-    private ItemStack addTile(int count) {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("menu.hologram-edit-menu.add.desc"));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.hologram-edit-menu.lines-count",
-                "count", count, "max", Hologram.MAX_LINES));
-        lore.addEmpty();
-        lore.add(Cta.click(Strings.text("menu.hologram-edit-menu.add.action")));
-        return MenuStack.of(Material.WRITABLE_BOOK, MiniText.mm(Strings.text("menu.hologram-edit-menu.add.title")), lore);
-    }
-
-    private ItemStack fullTile() {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("menu.hologram-edit-menu.full.desc"));
-        lore.addEmpty();
-        lore.add(Strings.text("menu.hologram-edit-menu.lines-count",
-                "count", Hologram.MAX_LINES, "max", Hologram.MAX_LINES));
-        lore.addEmpty();
-        lore.add(Cta.blocked(Strings.text("menu.hologram-edit-menu.full.reason")));
-        return MenuStack.of(Material.WRITABLE_BOOK, MiniText.mm(Strings.text("menu.hologram-edit-menu.full.title")), lore);
+    private static Component render(String line, String blankKey) {
+        return line == null || line.isBlank() ? MiniText.mm(Strings.text(K + blankKey)) : RichText.render(line);
     }
 
     private void promptAdd(Player player) {
-        ChatInput.open(player, Strings.text("menu.hologram-edit-menu.prompt.new-line"), text -> {
+        ChatInput.open(player, Strings.text(K + "prompt.new-line"), text -> {
             if (text == null) {
                 Sounds.click(player);
                 reopen(player);
@@ -166,9 +117,7 @@ public final class HologramEditMenu extends ChestMenu {
             if (hologram.size() == before) {
                 refuseAdd(player);
             } else {
-                fx(player, Msg.SUCCESS, Strings.text("menu.hologram-edit-menu.blip.subject"),
-                        MiniText.mm(Strings.text("menu.hologram-edit-menu.blip.text", "n", hologram.size()))
-                                .append(RichText.render(text)),
+                fx(player, "blip", hologram.size(), RichText.render(text),
                         SoundEvent.BLOCK_AMETHYST_BLOCK_CHIME, linePitch(hologram.size() - 1));
             }
             reopen(player);
@@ -177,79 +126,58 @@ public final class HologramEditMenu extends ChestMenu {
 
     private void refuseAdd(Player player) {
         note(player, SoundEvent.ENTITY_BEE_HURT, Pitch.rng(0.7, 0.15));
-        Msg.fail(player, Strings.text("menu.hologram-edit-menu.refuse-full", "max", Hologram.MAX_LINES));
+        Msg.fail(player, Strings.text(K + "refuse-full", "max", Hologram.MAX_LINES));
     }
 
-    private ChestButton lineButton(int index, String text) {
+    private TileButton lineButton(int index, String text) {
         boolean blank = text == null || text.isBlank();
-        Component name = blank ? MiniText.mm(Strings.text("menu.hologram-edit-menu.line.empty-name")) : RichText.render(text);
-
-        Lore lore = new Lore()
-                .add(Strings.text("menu.hologram-edit-menu.line.desc", "n", index + 1, "total", hologram.size()))
-                .addEmpty()
-                .add(Cta.right(Strings.text("menu.hologram-edit-menu.line.remove-action")))
-                .add(Cta.left(Strings.text("menu.hologram-edit-menu.line.retype-action")));
-
-        ItemStack item = MenuStack.of(Material.PAPER, name, lore).withAmount(index + 1);
+        ItemStack item = MenuStack.of(Material.PAPER, render(text, "line.empty-name"), MenuBar.lines(
+                        Strings.text(K + "line.desc", "n", index + 1, "total", hologram.size()), "",
+                        Cta.right(Strings.text(K + "line.remove-action")),
+                        Cta.left(Strings.text(K + "line.retype-action"))))
+                .withAmount(index + 1);
         return new TileButton(item,
                 player -> {
                     note(player, SoundEvent.BLOCK_AMETHYST_BLOCK_HIT, linePitch(index));
-                    ChatInput.open(player, Strings.text("menu.hologram-edit-menu.prompt.retype-line"), blank ? "" : text, edited -> {
+                    ChatInput.open(player, Strings.text(K + "prompt.retype-line"), blank ? "" : text, edited -> {
                         if (edited == null) {
                             Sounds.click(player);
                             reopen(player);
                             return;
                         }
                         hologram.setLine(index, edited);
-                        fx(player, Msg.SUCCESS, Strings.text("menu.hologram-edit-menu.scribble.subject"),
-                                MiniText.mm(Strings.text("menu.hologram-edit-menu.scribble.text", "n", index + 1))
-                                        .append(RichText.render(edited)),
+                        fx(player, "scribble", index + 1, RichText.render(edited),
                                 SoundEvent.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, Pitch.rng(1.0, 0.1));
                         reopen(player);
                     });
                 },
                 player -> {
-                    ItemStack question = new ItemBuilder(Material.fromKey("minecraft:paper"))
-                            .name(Style.DESTRUCTIVE + Strings.text("menu.hologram-edit-menu.confirm.title"))
-                            .lore(blank ? Strings.text("menu.hologram-edit-menu.confirm.empty-line") : text,
-                                    "",
-                                    Strings.text("menu.hologram-edit-menu.confirm.desc"))
+                    ItemStack question = new ItemBuilder(Material.PAPER)
+                            .name(Style.DESTRUCTIVE + Strings.text(K + "confirm.title"))
+                            .lore(blank ? Strings.text(K + "confirm.empty-line") : text, "", Strings.text(K + "confirm.desc"))
                             .build();
-                    new ConfirmMenu(Strings.text("menu.hologram-edit-menu.confirm.prompt"), question,
-                            confirmer -> {
-                                hologram.removeLine(index);
-                                fx(confirmer, Msg.SUCCESS, Strings.text("menu.hologram-edit-menu.plink.subject"),
-                                        MiniText.mm(Strings.text("menu.hologram-edit-menu.plink.text", "n", index + 1)),
-                                        SoundEvent.BLOCK_AMETHYST_BLOCK_BREAK, linePitch(index));
-                                reopen(confirmer);
-                            },
-                            this::reopen).open(player);
+                    new ConfirmMenu(Strings.text(K + "confirm.prompt"), question, confirmer -> {
+                        hologram.removeLine(index);
+                        fx(confirmer, "plink", index + 1, Component.empty(),
+                                SoundEvent.BLOCK_AMETHYST_BLOCK_BREAK, linePitch(index));
+                        reopen(confirmer);
+                    }, this::reopen).open(player);
                 });
     }
 
-    private static void fx(Player player, TextColor color, String subject, Component details,
-                           SoundEvent sound, Pitch pitch) {
+    /** The {@code kind} chat line ({@code kind.subject}, {@code kind.text} numbered {@code n}, then {@code tail}) and its sound. */
+    private static void fx(Player player, String kind, int n, Component tail, SoundEvent sound, Pitch pitch) {
         note(player, sound, pitch);
-        player.sendMessage(Msg.pit(color, subject, "").append(details));
+        player.sendMessage(Msg.pit(Msg.SUCCESS, Strings.text(K + kind + ".subject"), "")
+                .append(MiniText.mm(Strings.text(K + kind + ".text", "n", n))).append(tail));
     }
 
     private static void note(Player player, SoundEvent sound, Pitch pitch) {
-        player.playSound(Sound.sound(sound, Sound.Source.MASTER, FX_VOLUME, pitch.compute()));
+        player.playSound(Sound.sound(sound, Sound.Source.MASTER, 0.7f, pitch.compute()));
     }
 
     private static Pitch linePitch(int index) {
         return Pitch.range(index + 1, 1, Hologram.MAX_LINES).addRand(0.05);
-    }
-
-    private static int[] contentSlots() {
-        int[] slots = new int[21];
-        int k = 0;
-        for (int row = 1; row <= 3; row++) {
-            for (int col = 1; col <= 7; col++) {
-                slots[k++] = row * 9 + col;
-            }
-        }
-        return slots;
     }
 
     @Override

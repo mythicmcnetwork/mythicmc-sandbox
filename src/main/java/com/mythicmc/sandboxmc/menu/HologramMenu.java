@@ -62,7 +62,7 @@ public final class HologramMenu extends ChestMenu {
                                 Strings.text("menu.hologram-menu.appearance.billboard", "value",
                                         billboard.charAt(0) + billboard.substring(1).toLowerCase(Locale.ROOT)), "",
                                 Strings.text("menu.hologram-menu.click-to-open"))),
-                        p -> new HologramStyleMenu(hologram, Capability.DECOR, title, this::reopen).open(p)),
+                        p -> new HologramStyleMenu(hologram, title, this::reopen).open(p)),
                 new TileButton(MenuBar.tile(Material.COMPASS, Strings.text("menu.hologram-menu.location.title"),
                         MenuBar.lines(Strings.text("menu.hologram-menu.location.desc"), "",
                                 Strings.text("menu.hologram-menu.location.x", "value", round(pos.x())),
