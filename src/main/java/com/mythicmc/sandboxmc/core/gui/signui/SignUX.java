@@ -3,12 +3,10 @@ package com.mythicmc.sandboxmc.core.gui.signui;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
 import com.mythicmc.sandboxmc.core.input.PlayerInput;
 import com.mythicmc.sandboxmc.core.input.Surface;
+import net.kyori.adventure.nbt.BinaryTagTypes;
 import net.kyori.adventure.nbt.CompoundBinaryTag;
 import net.kyori.adventure.nbt.ListBinaryTag;
 import net.kyori.adventure.nbt.StringBinaryTag;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
-import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.BlockVec;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
@@ -17,8 +15,6 @@ import net.minestom.server.network.packet.client.play.ClientUpdateSignPacket;
 import net.minestom.server.network.packet.server.play.BlockChangePacket;
 import net.minestom.server.network.packet.server.play.BlockEntityDataPacket;
 import net.minestom.server.network.packet.server.play.OpenSignEditorPacket;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.text.NumberFormat;
 import java.util.Arrays;
@@ -27,155 +23,75 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
-public class SignUX {
-    private static final Logger LOG = LoggerFactory.getLogger(SignUX.class);
-    public static final Block DEFAULT_SIGN = Block.OAK_SIGN;
+/** A virtual sign editor that exists only on one player's client and hands back the four typed lines. */
+public final class SignUX {
 
-    private static final Map<UUID, SignUX> PENDING = new ConcurrentHashMap<>();
+    public static final String UNDERLINE = "^^^^^^";
 
-    private final UUID playerId;
-    private final BlockVec blockPos;
-    private final boolean front;
-    private final Consumer<String[]> consumer;
-    // Kept so a blocked submission can re-open the identical sign for a retype, matching SignInput.
-    private final Block signBlock;
-    private final Component[] displayLines;
-    // Whether what gets typed here is player-authored prose, passed to the PlayerInput gate. Set
-    // through SignUxBuilder.isPlayerField(true); see PlayerInput for why it is off by default. The
-    // wordlist block runs either way, so a sign is never an unfiltered surface.
-    private final boolean playerField;
-
-    private boolean consumed = false;
-
-    private SignUX(UUID playerId, BlockVec blockPos, boolean front, Consumer<String[]> consumer,
-                   Block signBlock, Component[] displayLines, boolean playerField) {
-        this.playerId = playerId;
-        this.blockPos = blockPos;
-        this.front = front;
-        this.consumer = consumer;
-        this.signBlock = signBlock;
-        this.displayLines = displayLines;
-        this.playerField = playerField;
+    /** {@code playerField}: the text is prose others will read, passed to the {@link PlayerInput} gate. */
+    record Pending(BlockVec pos, Block sign, String[] lines, boolean playerField, Consumer<String[]> consumer) {
     }
 
-    public UUID getPlayerId() {
-        return playerId;
+    private static final Map<UUID, Pending> PENDING = new ConcurrentHashMap<>();
+
+    private SignUX() {
     }
 
-    public static SignUX takePending(UUID id, ClientUpdateSignPacket packet) {
-        SignUX pending = PENDING.get(id);
-        if (pending == null || !pending.matches(packet)) {
-            return null;
-        }
-        return PENDING.remove(id, pending) ? pending : null;
+    /** The pending prompt this packet answers, removed, or null when it is not one of ours. */
+    static Pending takePending(UUID id, ClientUpdateSignPacket packet) {
+        Pending pending = PENDING.get(id);
+        boolean matches = pending != null && packet.isFrontText() && pending.pos.sameBlock(packet.blockPosition());
+        return matches && PENDING.remove(id, pending) ? pending : null;
     }
 
-    /** Drop a prompt whose player disconnected before submitting it. */
     public static void clearPending(UUID id) {
         PENDING.remove(id);
     }
 
-    public void consume(ClientUpdateSignPacket packet) {
-        if (consumed) return;
-        consumed = true;
-
-        if (!matches(packet)) {
-            LOG.error(("Sign update mismatch for " + String.valueOf(playerId)));
+    static void consume(Player player, Pending pending, ClientUpdateSignPacket packet) {
+        player.sendPacket(new BlockChangePacket(pending.pos, player.getInstance().getBlock(pending.pos)));
+        String[] lines = packet.lines().toArray(String[]::new);
+        // A refusal has already warned; re-open the identical sign so the player retypes rather than losing it.
+        if (PlayerInput.rejects(player, String.join(" ", lines), Surface.SIGN, pending.playerField)) {
+            display(player, pending.sign, pending.lines, pending.consumer, pending.playerField);
             return;
         }
-
-        Player player = MinecraftServer.getConnectionManager().getOnlinePlayerByUuid(playerId);
-        if (player == null) return;
-
-        Block block = player.getInstance().getBlock(blockPos);
-        player.sendPacket(new BlockChangePacket(blockPos, block));
-
-        try {
-            String[] lines = packet.lines().toArray(String[]::new);
-            // Every submission goes through the one input gate, so a name or id typed here cannot
-            // bypass the block list, and a field that declared itself prose is scored on the way
-            // past. On a refusal the gate has already warned; re-open the identical sign so the
-            // player retypes rather than losing what they wrote.
-            if (PlayerInput.rejects(player, String.join(" ", lines), Surface.SIGN, playerField)) {
-                display(player, signBlock, displayLines, consumer, playerField);
-                return;
-            }
-            consumer.accept(lines);
-        } catch (Throwable t) {
-            LOG.error("Error in sign UX consumer", t);
-        }
+        pending.consumer.accept(lines);
     }
 
-    private boolean matches(ClientUpdateSignPacket packet) {
-        return blockPos.sameBlock(packet.blockPosition()) && front == packet.isFrontText();
+    public static void display(Player player, String[] lines, Consumer<String[]> consumer) {
+        display(player, Block.OAK_SIGN, lines, consumer, false);
     }
 
-    public static SignUxBuilder builder() {
-        return new SignUxBuilder();
+    public static void display(Player player, Block sign, String[] lines, Consumer<String[]> consumer) {
+        display(player, sign, lines, consumer, false);
     }
 
-    public static void display(Player player, Consumer<String[]> consumer) {
-        String[] lines = { "", "", "", "" };
-        display(player, lines, consumer);
-    }
-
-    public static void display(Player player, String[] linesDisplay, Consumer<String[]> consumer) {
-        display(player, DEFAULT_SIGN, linesDisplay, consumer);
-    }
-
-    public static void display(Player player, Block signBlock, String[] linesDisplay, Consumer<String[]> consumer) {
-        Component[] components = Arrays.stream(linesDisplay)
-                .map(Component::text)
-                .toArray(Component[]::new);
-        display(player, signBlock, components, consumer);
-    }
-
-    public static void display(Player player, Block signBlock, Component[] linesDisplay, Consumer<String[]> consumer) {
-        display(player, signBlock, linesDisplay, consumer, false);
-    }
-
-    /**
-     * Open the sign, saying whether what gets typed into it is player-authored prose. Prefer
-     * {@link #builder()} and {@code isPlayerField(true)} at a call site; this arity exists for the
-     * framework's own internals, which already hold the flag.
-     */
-    public static void display(Player player, Block signBlock, Component[] linesDisplay,
-                               Consumer<String[]> consumer, boolean playerField) {
+    public static void display(Player player, Block sign, String[] lines, Consumer<String[]> consumer,
+                               boolean playerField) {
         int minY = player.getInstance().getCachedDimensionType().minY();
         int maxY = player.getInstance().getCachedDimensionType().maxY() - 1;
-        Pos blockPos = player.getPosition().withY(y -> Math.max(minY, Math.min(maxY, y - 6)));
-        player.sendPacket(new BlockChangePacket(blockPos, signBlock));
-
-        CompoundBinaryTag signNbt = buildSignNbt(linesDisplay);
-        player.sendPacket(new BlockEntityDataPacket(blockPos, signBlock.registry().blockEntityId(), signNbt));
-
-        player.sendPacket(new OpenSignEditorPacket(blockPos, true));
-
-        SignUX signUX = new SignUX(player.getUuid(), new BlockVec(blockPos), true, consumer,
-                signBlock, linesDisplay, playerField);
-        PENDING.put(player.getUuid(), signUX);
+        Pos pos = player.getPosition().withY(y -> Math.clamp(y - 6, minY, maxY));
+        player.sendPacket(new BlockChangePacket(pos, sign));
+        player.sendPacket(new BlockEntityDataPacket(pos, sign.registry().blockEntityId(), signNbt(lines)));
+        player.sendPacket(new OpenSignEditorPacket(pos, true));
+        PENDING.put(player.getUuid(), new Pending(new BlockVec(pos), sign, lines, playerField, consumer));
     }
 
-    private static CompoundBinaryTag buildSignNbt(Component[] linesDisplay) {
+    /** Each line is a bare string tag: this Minestom reads it as literal text, where JSON would show its quotes. */
+    private static CompoundBinaryTag signNbt(String[] lines) {
         return CompoundBinaryTag.builder()
                 .putByte("is_waxed", (byte) 0)
-                .put("front_text", textSide(linesDisplay))
-                .put("back_text", textSide(new Component[0]))
+                .put("front_text", side(lines))
+                .put("back_text", side(new String[0]))
                 .build();
     }
 
-    private static CompoundBinaryTag textSide(Component[] linesDisplay) {
-        // Sign block-entity text on this Minestom line stores each line as a text component tag, where a
-        // bare string is the literal text. Serializing to JSON here would show the raw "..." on the sign,
-        // so we write the plain text content of each line instead.
-        net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer plain =
-                net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
-        ListBinaryTag.Builder<StringBinaryTag> messages = ListBinaryTag.builder(net.kyori.adventure.nbt.BinaryTagTypes.STRING);
-        for (int i = 0; i < 4; i++) {
-            Component line = (linesDisplay != null && i < linesDisplay.length && linesDisplay[i] != null)
-                    ? linesDisplay[i]
-                    : Component.empty();
-            messages.add(StringBinaryTag.stringBinaryTag(plain.serialize(line)));
+    private static CompoundBinaryTag side(String[] lines) {
+        ListBinaryTag.Builder<StringBinaryTag> messages = ListBinaryTag.builder(BinaryTagTypes.STRING);
+        String[] four = Arrays.copyOf(lines, 4);
+        for (String line : four) {
+            messages.add(StringBinaryTag.stringBinaryTag(line == null ? "" : line));
         }
         return CompoundBinaryTag.builder()
                 .putByte("has_glowing_text", (byte) 0)
@@ -193,17 +109,10 @@ public class SignUX {
     }
 
     public static String[] inputLines(String thirdLine, double min, double max, NumberFormat nf) {
-        return inputLines(thirdLine, ("From " + String.valueOf(nf.format(min)) + " to " + String.valueOf(nf.format(max))));
+        return inputLines(thirdLine, "From " + nf.format(min) + " to " + nf.format(max));
     }
 
-    public static final String UNDERLINE = "^^^^^^";
-
     public static String[] inputLines(String thirdLine, String fourthLine) {
-        return new String[] {
-                "",
-                UNDERLINE,
-                thirdLine,
-                fourthLine
-        };
+        return new String[] {"", UNDERLINE, thirdLine, fourthLine};
     }
 }

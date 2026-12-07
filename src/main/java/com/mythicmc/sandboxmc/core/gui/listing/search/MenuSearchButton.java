@@ -11,6 +11,7 @@ import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
+import net.minestom.server.instance.block.Block;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
@@ -55,14 +56,10 @@ public class MenuSearchButton<T> implements ChestButton {
                 CoreStrings.text(player, "gui.search-sign-one"),
                 CoreStrings.text(player, "gui.search-sign-two")
         };
-        SignUX.builder()
-                .lines(inputLines)
-                .isPlayerField(playerField)
-                .display(player, inputArray -> {
-                    String input = inputArray[0];
-                    menuSearch.setQuery(input);
-                    ChestMenuInv.rerender(player);
-                });
+        SignUX.display(player, Block.OAK_SIGN, inputLines, inputArray -> {
+            menuSearch.setQuery(inputArray[0]);
+            ChestMenuInv.rerender(player);
+        }, playerField);
     }
 
     @Override
