@@ -23,7 +23,6 @@ import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -41,11 +40,7 @@ public final class CinematicsMenu extends ChestMenu {
 
     private final MenuList<String> list;
 
-    public CinematicsMenu(CinematicStore store, House house, int page) {
-        this(store, house, page, null);
-    }
-
-    public CinematicsMenu(CinematicStore store, House house, int page, Consumer<Player> back) {
+    public CinematicsMenu(CinematicStore store, House house, Consumer<Player> back) {
         super(Strings.text("cinematic.cinematics-menu.menu-title"));
         this.store = store;
         this.house = house;
@@ -66,13 +61,12 @@ public final class CinematicsMenu extends ChestMenu {
             Msg.cant(player, Strings.text("cinematic.cinematics-menu.open-for.no-access"));
             return;
         }
-        new CinematicsMenu(SandboxServices.cinematics(), house, 0,
-                p -> new HouseManageMenu().open(p)).open(player);
+        new CinematicsMenu(SandboxServices.cinematics(), house, p -> new HouseManageMenu().open(p)).open(player);
     }
 
     @Override
     protected void registerButtons() {
-        list.distribute(new ArrayList<>(store.names(house)), this::reg);
+        list.distribute(List.copyOf(store.names(house)), this::reg);
 
         reg(size.bottomCenter() - 2, new MenuButton(this::renderCreate, (p, c) -> promptCreate(p)));
 
@@ -85,13 +79,11 @@ public final class CinematicsMenu extends ChestMenu {
     private ItemStack render(String name) {
         List<CinematicPoint> points = store.get(house, name);
         int count = points == null ? 0 : points.size();
-        Lore lore = new Lore();
-        lore.add("<gray>" + count + (count == 1
-                ? Strings.text("cinematic.cinematics-menu.row.count-one")
-                : Strings.text("cinematic.cinematics-menu.row.count-many")));
-        lore.add(Strings.text("cinematic.cinematics-menu.row.runs-for", "length", CinematicMenu.prettyLength(points)));
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematics-menu.row.cta"));
+        Lore lore = new Lore()
+                .add("<gray>" + count + Strings.text(count == 1 ? "cinematic.cinematics-menu.row.count-one" : "cinematic.cinematics-menu.row.count-many"))
+                .add(Strings.text("cinematic.cinematics-menu.row.runs-for", "length", CinematicMenu.prettyLength(points)))
+                .addEmpty()
+                .add(Strings.text("cinematic.cinematics-menu.row.cta"));
         return MenuStack.of(Material.FILLED_MAP, MiniText.mm("<" + NAME + ">" + name), lore);
     }
 
@@ -106,11 +98,8 @@ public final class CinematicsMenu extends ChestMenu {
 
     private ItemStack renderCreate() {
         Lore lore = new Lore();
-        for (String line : Strings.lines("cinematic.cinematics-menu.create.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematics-menu.create.cta"));
+        Strings.lines("cinematic.cinematics-menu.create.description").forEach(lore::add);
+        lore.addEmpty().add(Strings.text("cinematic.cinematics-menu.create.cta"));
         return MenuStack.of(Material.LIME_DYE, MiniText.mm(Strings.text("cinematic.cinematics-menu.create.title")), lore);
     }
 

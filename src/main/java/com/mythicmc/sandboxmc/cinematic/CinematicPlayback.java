@@ -57,9 +57,7 @@ public final class CinematicPlayback {
 
     /** The boundary snapshots before removal events, so it must not bank temporary spectator mode. */
     public static GameMode modeOutsidePlayback(Player player) {
-        Session session = ACTIVE.get(player.getUuid());
-        return session != null && session.instance == player.getInstance() && !session.done.get()
-                ? session.previousMode : player.getGameMode();
+        return isPlaying(player) ? ACTIVE.get(player.getUuid()).previousMode : player.getGameMode();
     }
 
     /** True while the player is held at a camera point, so their position is not their own. */
@@ -148,25 +146,13 @@ public final class CinematicPlayback {
 
         private synchronized void tick() {
             Player p = online();
-            if (p == null || done.get()) {
-                finish(p);
-                return;
-            }
-            if (p.getInstance() != instance) {
-                finish(p);
-                return;
-            }
-            if (p.isSneaking()) {
-                finish(p);
-                return;
-            }
-            elapsedMs += MS_PER_TICK;
-            Pos pose = poseAt(elapsedMs);
+            Pos pose = p == null || done.get() || p.getInstance() != instance || p.isSneaking()
+                    ? null : poseAt(elapsedMs += MS_PER_TICK);
             if (pose == null) {
                 finish(p);
-                return;
+            } else {
+                apply(p, pose);
             }
-            apply(p, pose);
         }
 
         private Pos poseAt(long millis) {

@@ -32,10 +32,7 @@ import java.util.function.Consumer;
  */
 public final class CinematicMenu extends ChestMenu {
 
-    private static final String EDIT = "#56b6ff";
-    private static final String PLAY = "#4ec9b0";
-    private static final String RENAME = "#fcca56";
-    private static final String DUP = "#8ab4f8";
+    private static final String KEYS = "cinematic.cinematic-menu.";
 
     private final CinematicStore store;
     private final House house;
@@ -43,7 +40,7 @@ public final class CinematicMenu extends ChestMenu {
     private final Consumer<Player> back;
 
     public CinematicMenu(CinematicStore store, House house, String name, Consumer<Player> back) {
-        super(Strings.text("cinematic.cinematic-menu.menu-title", "name", name), ChestSize.FIVE);
+        super(Strings.text(KEYS + "menu-title", "name", name), ChestSize.FIVE);
         this.store = store;
         this.house = house;
         this.name = name;
@@ -58,12 +55,14 @@ public final class CinematicMenu extends ChestMenu {
     protected void registerButtons() {
         reg(12, new MenuButton(this::renderEdit, (p, c) -> openPoints(p)));
         reg(13, new MenuButton(this::renderPlay, (p, c) -> playIt(p)));
-        reg(14, new MenuButton(this::renderDuplicate, (p, c) -> promptDuplicate(p)));
-        reg(21, new MenuButton(this::renderRename, (p, c) -> promptRename(p)));
+        reg(14, new MenuButton(this::renderDuplicate, (p, c) -> promptCopy(p, "duplicate", false)));
+        reg(21, new MenuButton(this::renderRename, (p, c) -> promptCopy(p, "rename", true)));
         reg(23, new MenuButton(this::renderDelete, (p, c) -> confirmDelete(p)));
 
-        reg(size.bottomCenter() - 1, new MenuButton(this::renderBack, (p, c) -> back.accept(p)));
-        reg(size.bottomCenter(), new MenuButton(this::renderClose, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter() - 1, new MenuButton(() -> MenuStack.of(Material.ARROW,
+                MiniText.mm(Strings.text(KEYS + "back.title")), new Lore()), (p, c) -> back.accept(p)));
+        reg(size.bottomCenter(), new MenuButton(() -> MenuStack.of(Material.BARRIER,
+                MiniText.mm(Strings.text(KEYS + "close.title")), new Lore()), (p, c) -> p.closeInventory()));
     }
 
     private List<CinematicPoint> points() {
@@ -74,15 +73,9 @@ public final class CinematicMenu extends ChestMenu {
         if (points == null || points.isEmpty()) {
             return "0s";
         }
-        long total = 0;
-        if (points.size() == 1) {
-            total = points.getFirst().travelMs();
-        } else {
-            for (int i = 0; i < points.size() - 1; i++) {
-                total += points.get(i).travelMs();
-            }
-        }
-        return prettySeconds(total);
+        // The last point's travel time leads nowhere, unless it is the only point.
+        List<CinematicPoint> legs = points.size() == 1 ? points : points.subList(0, points.size() - 1);
+        return prettySeconds(legs.stream().mapToLong(CinematicPoint::travelMs).sum());
     }
 
     static String prettySeconds(long millis) {
@@ -90,72 +83,47 @@ public final class CinematicMenu extends ChestMenu {
         return (seconds == Math.floor(seconds) ? String.valueOf((long) seconds) : String.format("%.1f", seconds)) + "s";
     }
 
+    private static void lines(Lore lore, String key) {
+        Strings.lines(KEYS + key).forEach(lore::add);
+    }
+
+    private static ItemStack tile(Material icon, String key, String color, Lore lore) {
+        return MenuStack.of(icon, MiniText.mm(Strings.text(KEYS + key + ".title", "color", color)),
+                lore.addEmpty().add(Strings.text(KEYS + key + ".cta")));
+    }
+
     private ItemStack renderEdit() {
         List<CinematicPoint> points = points();
         int count = points == null ? 0 : points.size();
-        Lore lore = new Lore();
-        lore.add("<gray>" + count + (count == 1
-                ? Strings.text("cinematic.cinematic-menu.edit.count-one")
-                : Strings.text("cinematic.cinematic-menu.edit.count-many")));
-        lore.addEmpty();
-        for (String line : Strings.lines("cinematic.cinematic-menu.edit.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-menu.edit.cta"));
-        return MenuStack.of(Material.FILLED_MAP, MiniText.mm(Strings.text("cinematic.cinematic-menu.edit.title", "color", EDIT)), lore);
+        Lore lore = new Lore().add("<gray>" + count + Strings.text(KEYS + (count == 1 ? "edit.count-one" : "edit.count-many")))
+                .addEmpty();
+        lines(lore, "edit.description");
+        return tile(Material.FILLED_MAP, "edit", "#56b6ff", lore);
     }
 
     private ItemStack renderPlay() {
         Lore lore = new Lore();
-        for (String line : Strings.lines("cinematic.cinematic-menu.play.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-menu.play.sneak-hint"));
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-menu.play.cta"));
-        return MenuStack.of(Material.FIREWORK_ROCKET, MiniText.mm(Strings.text("cinematic.cinematic-menu.play.title", "color", PLAY)), lore);
+        lines(lore, "play.description");
+        return tile(Material.FIREWORK_ROCKET, "play", "#4ec9b0", lore.addEmpty().add(Strings.text(KEYS + "play.sneak-hint")));
     }
 
     private ItemStack renderDuplicate() {
         Lore lore = new Lore();
-        for (String line : Strings.lines("cinematic.cinematic-menu.duplicate.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-menu.duplicate.cta"));
-        return MenuStack.of(Material.MAP, MiniText.mm(Strings.text("cinematic.cinematic-menu.duplicate.title", "color", DUP)), lore);
+        lines(lore, "duplicate.description");
+        return tile(Material.MAP, "duplicate", "#8ab4f8", lore);
     }
 
     private ItemStack renderRename() {
-        Lore lore = new Lore();
-        lore.add(Strings.text("cinematic.cinematic-menu.rename.intro"));
-        lore.addEmpty();
-        for (String line : Strings.lines("cinematic.cinematic-menu.rename.warning")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-menu.rename.cta"));
-        return MenuStack.of(Material.NAME_TAG, MiniText.mm(Strings.text("cinematic.cinematic-menu.rename.title", "color", RENAME)), lore);
+        Lore lore = new Lore().add(Strings.text(KEYS + "rename.intro")).addEmpty();
+        lines(lore, "rename.warning");
+        return tile(Material.NAME_TAG, "rename", "#fcca56", lore);
     }
 
     private ItemStack renderDelete() {
         Lore lore = new Lore();
-        for (String line : Strings.lines("cinematic.cinematic-menu.delete.description")) {
-            lore.add(line);
-        }
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-menu.delete.cta"));
-        return MenuStack.of(Material.TNT, MiniText.mm(Strings.text("cinematic.cinematic-menu.delete.title", "name", name)), lore);
-    }
-
-    private ItemStack renderBack() {
-        return MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("cinematic.cinematic-menu.back.title")), new Lore());
-    }
-
-    private ItemStack renderClose() {
-        return MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("cinematic.cinematic-menu.close.title")), new Lore());
+        lines(lore, "delete.description");
+        return MenuStack.of(Material.TNT, MiniText.mm(Strings.text(KEYS + "delete.title", "name", name)),
+                lore.addEmpty().add(Strings.text(KEYS + "delete.cta")));
     }
 
     private void openPoints(Player player) {
@@ -171,7 +139,7 @@ public final class CinematicMenu extends ChestMenu {
         List<CinematicPoint> points = points();
         if (points == null || points.isEmpty()) {
             Sounds.fail(player);
-            Msg.cant(player, Strings.text("cinematic.cinematic-menu.play.no-points", "name", name));
+            Msg.cant(player, Strings.text(KEYS + "play.no-points", "name", name));
             return;
         }
         player.closeInventory();
@@ -179,49 +147,23 @@ public final class CinematicMenu extends ChestMenu {
         CinematicPlayback.start(player, List.copyOf(points));
     }
 
-    private void promptRename(Player player) {
-        SignUX.display(player, SignUX.inputLines(Strings.text("cinematic.cinematic-menu.rename.prompt")), inputs -> {
-            String trimmed = inputs[0].trim();
-            if (trimmed.isEmpty() || trimmed.equals(name)) {
+    /** Renames ({@code rename}) or copies ({@code duplicate}) under a name the player types. */
+    private void promptCopy(Player player, String key, boolean rename) {
+        SignUX.display(player, SignUX.inputLines(Strings.text(KEYS + key + ".prompt")), inputs -> {
+            String target = inputs[0].trim();
+            if (target.isEmpty() || rename && target.equals(name)) {
                 Sounds.fail(player);
                 reopen(player);
-                return;
-            }
-            if (store.rename(house, name, trimmed)) {
+            } else if (rename ? store.rename(house, name, target) : store.duplicate(house, name, target)) {
                 store.save(house);
-                AuditLog.record(house, player, AuditAction.CINEMATIC_SAVED, trimmed, "Renamed from: " + name);
+                AuditLog.record(house, player, AuditAction.CINEMATIC_SAVED, target, (rename ? "Renamed from: " : "Copied from: ") + name);
                 Sounds.success(player);
-                Msg.changed(player, Msg.SUCCESS, "cinematic.cinematic-menu.feedback.subject",
-                        "cinematic.cinematic-menu.feedback.renamed", "old", MiniText.escape(name),
-                        "name", MiniText.escape(trimmed));
-                new CinematicMenu(store, house, trimmed, back).open(player);
+                Msg.changed(player, Msg.SUCCESS, KEYS + "feedback.subject", KEYS + (rename ? "feedback.renamed" : "feedback.copied"),
+                        "old", MiniText.escape(name), "name", MiniText.escape(target));
+                new CinematicMenu(store, house, target, back).open(player);
             } else {
                 Sounds.fail(player);
-                Msg.fail(player, Strings.text("cinematic.cinematic-menu.rename-exists", "name", trimmed));
-                reopen(player);
-            }
-        });
-    }
-
-    private void promptDuplicate(Player player) {
-        SignUX.display(player, SignUX.inputLines(Strings.text("cinematic.cinematic-menu.duplicate.prompt")), inputs -> {
-            String trimmed = inputs[0].trim();
-            if (trimmed.isEmpty()) {
-                Sounds.fail(player);
-                reopen(player);
-                return;
-            }
-            if (store.duplicate(house, name, trimmed)) {
-                store.save(house);
-                AuditLog.record(house, player, AuditAction.CINEMATIC_SAVED, trimmed, "Copied from: " + name);
-                Sounds.success(player);
-                Msg.changed(player, Msg.SUCCESS, "cinematic.cinematic-menu.feedback.subject",
-                        "cinematic.cinematic-menu.feedback.copied", "old", MiniText.escape(name),
-                        "name", MiniText.escape(trimmed));
-                new CinematicMenu(store, house, trimmed, back).open(player);
-            } else {
-                Sounds.fail(player);
-                Msg.fail(player, Strings.text("cinematic.cinematic-menu.rename-exists", "name", trimmed));
+                Msg.fail(player, Strings.text(KEYS + "rename-exists", "name", target));
                 reopen(player);
             }
         });
@@ -229,20 +171,20 @@ public final class CinematicMenu extends ChestMenu {
 
     private void confirmDelete(Player player) {
         ItemStack question = new ItemBuilder(Material.FILLED_MAP)
-                .name(Strings.text("cinematic.cinematic-menu.confirm-delete.name", "color", Style.DESTRUCTIVE, "name", name))
-                .lore(Style.LORE + Strings.text("cinematic.cinematic-menu.confirm-delete.lore-line1"),
-                        Style.LORE + Strings.text("cinematic.cinematic-menu.confirm-delete.lore-line2"),
+                .name(Strings.text(KEYS + "confirm-delete.name", "color", Style.DESTRUCTIVE, "name", name))
+                .lore(Style.LORE + Strings.text(KEYS + "confirm-delete.lore-line1"),
+                        Style.LORE + Strings.text(KEYS + "confirm-delete.lore-line2"),
                         "",
-                        Style.LORE + Strings.text("cinematic.cinematic-menu.confirm-delete.lore-line3"))
+                        Style.LORE + Strings.text(KEYS + "confirm-delete.lore-line3"))
                 .build();
-        new ConfirmMenu(Strings.text("cinematic.cinematic-menu.confirm-delete.title"), question,
+        new ConfirmMenu(Strings.text(KEYS + "confirm-delete.title"), question,
                 confirmer -> {
                     store.delete(house, name);
                     store.save(house);
                     AuditLog.record(house, confirmer, AuditAction.CINEMATIC_DELETED, name, "Deleted");
                     Sounds.success(confirmer);
-                    Msg.changed(confirmer, Msg.WARN, "cinematic.cinematic-menu.feedback.subject",
-                            "cinematic.cinematic-menu.feedback.deleted", "name", MiniText.escape(name));
+                    Msg.changed(confirmer, Msg.WARN, KEYS + "feedback.subject",
+                            KEYS + "feedback.deleted", "name", MiniText.escape(name));
                     back.accept(confirmer);
                 },
                 this::reopen).open(player);
