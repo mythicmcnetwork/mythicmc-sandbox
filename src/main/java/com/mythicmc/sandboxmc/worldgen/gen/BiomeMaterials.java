@@ -9,35 +9,15 @@ public final class BiomeMaterials {
     public int subsurfaceDepth = 3;
     public String underwaterSurface = "minecraft:gravel";
 
-    public BiomeMaterials() {
-    }
-
     public Block surfaceBlock() {
-        return block(surface, Block.GRASS_BLOCK);
+        return GenContext.block(surface, Block.GRASS_BLOCK);
     }
 
     public Block subsurfaceBlock() {
-        return block(subsurface, Block.DIRT);
+        return GenContext.block(subsurface, Block.DIRT);
     }
 
     public Block underwaterSurfaceBlock() {
-        return block(underwaterSurface, Block.GRAVEL);
-    }
-
-    private static Block block(String key, Block fallback) {
-        if (key == null) {
-            return fallback;
-        }
-        Block resolved = Block.fromKey(key);
-        return resolved == null ? fallback : resolved;
-    }
-
-    public BiomeMaterials copy() {
-        BiomeMaterials m = new BiomeMaterials();
-        m.surface = surface;
-        m.subsurface = subsurface;
-        m.subsurfaceDepth = subsurfaceDepth;
-        m.underwaterSurface = underwaterSurface;
-        return m;
+        return GenContext.block(underwaterSurface, Block.GRAVEL);
     }
 }

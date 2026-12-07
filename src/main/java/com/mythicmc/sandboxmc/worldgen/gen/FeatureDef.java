@@ -17,22 +17,4 @@ public final class FeatureDef {
     public int minY = 0;
     public int maxY = 128;
     public Map<String, Integer> biomeWeights = new LinkedHashMap<>();
-
-    public FeatureDef() {
-    }
-
-    public FeatureDef copy() {
-        FeatureDef f = new FeatureDef();
-        f.id = id;
-        f.kind = kind;
-        f.block = block;
-        f.topBlock = topBlock;
-        f.size = size;
-        f.rarity = rarity;
-        f.countPerChunk = countPerChunk;
-        f.minY = minY;
-        f.maxY = maxY;
-        f.biomeWeights = new LinkedHashMap<>(biomeWeights);
-        return f;
-    }
 }

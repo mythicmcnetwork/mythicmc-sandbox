@@ -16,32 +16,21 @@ public final class CustomBiome {
     public boolean precipitation = true;
     public String temperatureModifier = "NONE";
 
-    public CustomBiome() {
-    }
-
     /** The hardcoded fallback used when a generator has no biomes, so selection never throws. */
     public static CustomBiome defaultPlains() {
-        CustomBiome b = new CustomBiome();
-        b.id = "plains";
-        b.displayName = Strings.text("worldgen.biome.plains.name");
-        b.iconKey = "minecraft:grass_block";
-        b.style = BiomeStyle.vanillaDefault();
-        b.materials = new BiomeMaterials();
-        return b;
+        return new CustomBiome();
     }
 
-    public CustomBiome copy() {
-        CustomBiome b = new CustomBiome();
-        b.id = id;
-        b.displayName = displayName;
-        b.iconKey = iconKey;
-        b.climate = climate == null ? new ClimatePoint() : climate.copy();
-        b.materials = materials == null ? new BiomeMaterials() : materials.copy();
-        b.style = style == null ? BiomeStyle.vanillaDefault() : style.copy();
-        b.temperature = temperature;
-        b.downfall = downfall;
-        b.precipitation = precipitation;
-        b.temperatureModifier = temperatureModifier;
-        return b;
+    public String label() {
+        return displayName == null ? id : displayName;
+    }
+
+    public String iconOr(String fallback) {
+        return iconKey == null ? fallback : iconKey;
+    }
+
+    /** The grass colour, the tint the biome menus name it in. */
+    public int grassColor() {
+        return style == null ? 0x91BD59 : style.grass;
     }
 }

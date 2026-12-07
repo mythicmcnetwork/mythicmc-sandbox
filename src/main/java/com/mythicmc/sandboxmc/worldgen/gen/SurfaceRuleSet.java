@@ -10,19 +10,4 @@ public final class SurfaceRuleSet {
     public String deepslateBlock = "minecraft:deepslate";
     public int deepslateBelowY = 0;
     public List<SurfaceRule> rules = new ArrayList<>();
-
-    public SurfaceRuleSet() {
-    }
-
-    public SurfaceRuleSet copy() {
-        SurfaceRuleSet s = new SurfaceRuleSet();
-        s.bedrockBlock = bedrockBlock;
-        s.bedrockRoughness = bedrockRoughness;
-        s.deepslateBlock = deepslateBlock;
-        s.deepslateBelowY = deepslateBelowY;
-        for (SurfaceRule r : rules) {
-            s.rules.add(r == null ? null : r.copy());
-        }
-        return s;
-    }
 }

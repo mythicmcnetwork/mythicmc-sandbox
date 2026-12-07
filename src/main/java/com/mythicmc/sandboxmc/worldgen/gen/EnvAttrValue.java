@@ -50,19 +50,4 @@ public final class EnvAttrValue {
         v.i = value;
         return v;
     }
-
-    public EnvAttrValue copy() {
-        EnvAttrValue v = new EnvAttrValue();
-        v.kind = kind;
-        v.rgb = rgb;
-        v.f = f;
-        v.b = b;
-        v.i = i;
-        v.raw = raw;
-        return v;
-    }
-
-    public String token() {
-        return kind + ":" + rgb + ":" + f + ":" + b + ":" + i + ":" + raw;
-    }
 }

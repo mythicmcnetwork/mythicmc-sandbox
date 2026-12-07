@@ -8,27 +8,18 @@ import net.minestom.server.world.biome.Biome;
 import net.minestom.server.world.biome.BiomeEffects;
 
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * The attribute holder class is package-private, so attributes are looked up from the public
  * EnvironmentAttribute#values() by key().value(). Unknown keys are skipped so a stale or hand-typed key never breaks
  * generation.
  */
+// EnvironmentAttribute values come from a wildcard list, so the setters take the raw type.
+@SuppressWarnings({"rawtypes", "unchecked"})
 public final class EnvAttrs {
 
     private EnvAttrs() {
-    }
-
-    public static EnvironmentAttribute<?> findAttribute(String path) {
-        if (path == null) {
-            return null;
-        }
-        for (EnvironmentAttribute<?> attribute : EnvironmentAttribute.values()) {
-            if (attribute.key().value().equals(path)) {
-                return attribute;
-            }
-        }
-        return null;
     }
 
     public static Object resolve(EnvAttrValue value) {
@@ -45,75 +36,51 @@ public final class EnvAttrs {
         };
     }
 
-    public static BiomeEffects buildEffects(BiomeStyle style) {
-        BiomeEffects.Builder builder = BiomeEffects.builder()
+    public static void applyToBiome(Biome.Builder builder, BiomeStyle style) {
+        builder.effects(BiomeEffects.builder()
                 .grassColor(new Color(style.grass))
                 .foliageColor(new Color(style.foliage))
                 .dryFoliageColor(new Color(style.dryFoliage))
                 .waterColor(new Color(style.water))
-                .grassColorModifier(grassColorModifier(style.grassColorModifier));
-        return builder.build();
-    }
-
-    public static void applyToBiome(Biome.Builder builder, BiomeStyle style) {
-        if (style == null) {
-            return;
-        }
-        builder.effects(buildEffects(style));
-        setOnBiome(builder, "sky_color", new Color(style.sky));
-        setOnBiome(builder, "fog_color", new Color(style.fog));
-        setOnBiome(builder, "water_fog_color", new Color(style.waterFog));
+                .grassColorModifier(GenContext.enumOr(BiomeEffects.GrassColorModifier.class,
+                        style.grassColorModifier, BiomeEffects.GrassColorModifier.NONE))
+                .build());
+        set(biomeSetter(builder), "sky_color", new Color(style.sky));
+        set(biomeSetter(builder), "fog_color", new Color(style.fog));
+        set(biomeSetter(builder), "water_fog_color", new Color(style.waterFog));
         applyAttributes(builder, style.attributes);
     }
 
     public static void applyAttributes(Biome.Builder builder, Map<String, EnvAttrValue> attributes) {
-        if (attributes == null) {
-            return;
-        }
-        for (Map.Entry<String, EnvAttrValue> entry : attributes.entrySet()) {
-            Object resolved = resolve(entry.getValue());
-            if (resolved != null) {
-                setOnBiome(builder, entry.getKey(), resolved);
-            }
-        }
+        apply(biomeSetter(builder), attributes);
     }
 
     public static void applyAttributes(DimensionType.Builder builder, Map<String, EnvAttrValue> attributes) {
+        apply(builder::setAttribute, attributes);
+    }
+
+    private static BiConsumer<EnvironmentAttribute, Object> biomeSetter(Biome.Builder builder) {
+        return builder::setAttribute;
+    }
+
+    private static void apply(BiConsumer<EnvironmentAttribute, Object> setter, Map<String, EnvAttrValue> attributes) {
         if (attributes == null) {
             return;
         }
-        for (Map.Entry<String, EnvAttrValue> entry : attributes.entrySet()) {
-            Object resolved = resolve(entry.getValue());
+        attributes.forEach((path, value) -> {
+            Object resolved = resolve(value);
             if (resolved != null) {
-                setOnDimension(builder, entry.getKey(), resolved);
+                set(setter, path, resolved);
             }
-        }
+        });
     }
 
-    private static BiomeEffects.GrassColorModifier grassColorModifier(String name) {
-        if (name == null) {
-            return BiomeEffects.GrassColorModifier.NONE;
-        }
-        try {
-            return BiomeEffects.GrassColorModifier.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return BiomeEffects.GrassColorModifier.NONE;
-        }
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void setOnBiome(Biome.Builder builder, String path, Object value) {
-        EnvironmentAttribute attr = findAttribute(path);
-        if (attr != null) {
-            builder.setAttribute(attr, value);
-        }
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void setOnDimension(DimensionType.Builder builder, String path, Object value) {
-        EnvironmentAttribute attr = findAttribute(path);
-        if (attr != null) {
-            builder.setAttribute(attr, value);
+    private static void set(BiConsumer<EnvironmentAttribute, Object> setter, String path, Object value) {
+        for (EnvironmentAttribute<?> attribute : EnvironmentAttribute.values()) {
+            if (attribute.key().value().equals(path)) {
+                setter.accept(attribute, value);
+                return;
+            }
         }
     }
 }

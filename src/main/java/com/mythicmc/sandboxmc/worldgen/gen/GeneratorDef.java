@@ -1,11 +1,15 @@
 package com.mythicmc.sandboxmc.worldgen.gen;
 
+import com.google.gson.Gson;
 import com.mythicmc.sandboxmc.text.Strings;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/** Plain mutable Gson data, every leaf defaulted so an older .jgen still loads. */
 public final class GeneratorDef {
+
+    static final Gson JSON = new Gson();
 
     public String id = "default";
     public String name = Strings.text("worldgen.generator.fallback.name");
@@ -22,31 +26,8 @@ public final class GeneratorDef {
     public SurfaceRuleSet surface = new SurfaceRuleSet();
     public List<FeatureDef> features = new ArrayList<>();
 
-    public GeneratorDef() {
-    }
-
+    /** A deep copy through the stored JSON form, so no nested object is ever shared with the source. */
     public GeneratorDef copy() {
-        GeneratorDef g = new GeneratorDef();
-        g.id = id;
-        g.name = name;
-        g.description = new ArrayList<>(description);
-        g.iconKey = iconKey;
-        g.themeColor = themeColor;
-        g.schemaVersion = schemaVersion;
-        g.createdMillis = createdMillis;
-        g.dimension = dimension == null ? new DimensionConfig() : dimension.copy();
-        // Deep copies like every sibling: aliasing these let a generator created from the default share its noise and
-        // terrain objects, so editing one rewrote the default in memory and on disk.
-        g.noise = noise == null ? new NoiseConfig() : noise.copy();
-        g.terrain = terrain == null ? new TerrainConfig() : terrain.copy();
-        g.surface = surface == null ? new SurfaceRuleSet() : surface.copy();
-        g.biomes = new ArrayList<>();
-        for (CustomBiome b : biomes) {
-            g.biomes.add(b == null ? null : b.copy());
-        }
-        for (FeatureDef f : features) {
-            g.features.add(f == null ? null : f.copy());
-        }
-        return g;
+        return JSON.fromJson(JSON.toJson(this), GeneratorDef.class);
     }
 }

@@ -21,8 +21,4 @@ public final class NoiseLayer {
         this.amplitude = amplitude;
         this.seedOffset = seedOffset;
     }
-
-    public NoiseLayer copy() {
-        return new NoiseLayer(frequency, octaves, lacunarity, persistence, amplitude, seedOffset);
-    }
 }

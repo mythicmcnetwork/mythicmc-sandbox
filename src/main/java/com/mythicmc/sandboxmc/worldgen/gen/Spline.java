@@ -77,12 +77,4 @@ public final class Spline {
         copy.sort((a, b) -> Double.compare(a.location, b.location));
         return copy;
     }
-
-    public Spline copy() {
-        Spline s = new Spline();
-        for (Point p : points) {
-            s.points.add(new Point(p.location, p.value, p.derivative));
-        }
-        return s;
-    }
 }

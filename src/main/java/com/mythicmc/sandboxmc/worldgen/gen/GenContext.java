@@ -1,15 +1,16 @@
 package com.mythicmc.sandboxmc.worldgen.gen;
 
+import com.mythicmc.sandboxmc.build.support.EnumQuery;
 import com.mythicmc.sandboxmc.worldgen.Noise;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.registry.RegistryKey;
 import net.minestom.server.world.biome.Biome;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Pure: built once from a GeneratorDef and a seed with no world state, so a chunk regenerates identically and a
@@ -33,7 +34,7 @@ public final class GenContext {
     private final GeneratorDef def;
     private final long seed;
     private final WorldMode mode;
-    private final Map<Integer, Noise> bank;
+    private final Map<Integer, Noise> bank = new HashMap<>();
     private final Block defaultBlock;
     private final Block defaultFluid;
     private final Block bedrock;
@@ -44,36 +45,40 @@ public final class GenContext {
     public GenContext(GeneratorDef def, long seed) {
         this.def = def;
         this.seed = seed;
-        this.mode = def.terrain == null ? WorldMode.LAND : def.terrain.mode();
-        this.bank = buildBank(def.noise, seed);
-        this.defaultBlock = def.noise == null ? Block.STONE : def.noise.defaultBlockResolved();
-        this.defaultFluid = def.noise == null ? Block.WATER : def.noise.defaultFluidResolved();
-        this.bedrock = resolveBedrock(def);
-        this.surfaceRules = compileRules(def.surface);
-        if (def.biomes != null) {
-            for (CustomBiome biome : def.biomes) {
-                if (biome != null) {
-                    materials.put(biome, Materials.of(biome.materials));
-                }
+        this.mode = def.terrain.mode();
+        NoiseConfig noise = def.noise;
+        for (NoiseLayer layer : List.of(noise.continentalness, noise.erosion, noise.weirdness,
+                noise.temperature, noise.humidity, noise.detail)) {
+            bank.computeIfAbsent(layer.seedOffset, off -> new Noise(seed ^ saltFor(off)));
+        }
+        this.defaultBlock = noise.defaultBlockResolved();
+        this.defaultFluid = noise.defaultFluidResolved();
+        this.bedrock = block(def.surface.bedrockBlock, Block.BEDROCK);
+        // A rule whose block does not resolve never matches, so it is dropped here.
+        this.surfaceRules = def.surface.rules.stream()
+                .filter(rule -> rule != null && rule.resultBlock != null && Block.fromKey(rule.resultBlock) != null)
+                .map(rule -> new Rule(Objects.requireNonNullElse(rule.conditionKind, ""), rule.a, rule.biomeId,
+                        Block.fromKey(rule.resultBlock)))
+                .toList();
+        for (CustomBiome biome : def.biomes) {
+            if (biome != null) {
+                materials.put(biome, Materials.of(biome.materials));
             }
         }
     }
 
-    private static Map<Integer, Noise> buildBank(NoiseConfig noise, long seed) {
-        Map<Integer, Noise> bank = new HashMap<>();
-        if (noise == null) {
-            return bank;
-        }
-        for (NoiseLayer layer : new NoiseLayer[]{noise.continentalness, noise.erosion, noise.weirdness,
-                noise.temperature, noise.humidity, noise.detail}) {
-            if (layer != null) {
-                bank.computeIfAbsent(layer.seedOffset, off -> new Noise(seed ^ saltFor(off)));
-            }
-        }
-        return bank;
+    /** A stored block key, or the fallback when it is missing or names no block. */
+    static Block block(String key, Block fallback) {
+        Block resolved = key == null ? null : Block.fromKey(key);
+        return resolved == null ? fallback : resolved;
     }
 
-    /** A surface rule with its block resolved once. A rule whose block does not resolve never matches. */
+    /** A stored enum name (any case), or the fallback when it is missing or unknown. */
+    public static <E extends Enum<E>> E enumOr(Class<E> type, String name, E fallback) {
+        return Objects.requireNonNullElse(EnumQuery.byKey(type, name), fallback);
+    }
+
+    /** A surface rule with its block resolved once. */
     public record Rule(String kind, double a, String biomeId, Block result) {
     }
 
@@ -86,34 +91,11 @@ public final class GenContext {
         }
     }
 
-    private static List<Rule> compileRules(SurfaceRuleSet set) {
-        List<Rule> out = new ArrayList<>();
-        if (set == null || set.rules == null) {
-            return out;
-        }
-        for (SurfaceRule rule : set.rules) {
-            Block result = rule == null || rule.resultBlock == null ? null : Block.fromKey(rule.resultBlock);
-            if (result != null) {
-                out.add(new Rule(rule.conditionKind == null ? "" : rule.conditionKind, rule.a, rule.biomeId, result));
-            }
-        }
-        return List.copyOf(out);
-    }
-
     private static long saltFor(int offset) {
         if (offset >= 0 && offset < SALT.length) {
             return SALT[offset];
         }
         return Hashing.mix(offset * 0x9E3779B97F4A7C15L);
-    }
-
-    private static Block resolveBedrock(GeneratorDef def) {
-        String key = def.surface == null ? null : def.surface.bedrockBlock;
-        if (key == null) {
-            return Block.BEDROCK;
-        }
-        Block resolved = Block.fromKey(key);
-        return resolved == null ? Block.BEDROCK : resolved;
     }
 
     public GeneratorDef def() {
@@ -129,7 +111,7 @@ public final class GenContext {
     }
 
     public int seaLevel() {
-        return def.noise == null ? 63 : def.noise.seaLevel;
+        return def.noise.seaLevel;
     }
 
     public Block defaultBlock() {
@@ -159,99 +141,59 @@ public final class GenContext {
     }
 
     public void setBiomeKeys(Map<String, RegistryKey<Biome>> keys) {
-        this.biomeKeys = keys == null ? Map.of() : keys;
+        this.biomeKeys = keys;
     }
 
     public double sampleChannel(NoiseLayer layer, int x, int z) {
-        if (layer == null) {
-            return 0.0;
-        }
         Noise noise = bank.get(layer.seedOffset);
-        if (noise == null) {
-            return 0.0;
-        }
-        double v = noise.fbm(x * layer.frequency, z * layer.frequency,
-                layer.octaves, layer.lacunarity, layer.persistence);
-        return v * layer.amplitude;
+        return noise.fbm(x * layer.frequency, z * layer.frequency, layer.octaves, layer.lacunarity, layer.persistence)
+                * layer.amplitude;
     }
 
     public int surfaceHeight(int x, int z) {
         return switch (mode) {
-            case LAND -> landHeight(x, z);
-            case FLAT -> floorY() + Math.max(1, def.terrain.flatThickness()) - 1;
+            case LAND -> column(x, z).height();
+            case FLAT -> minY() + Math.max(1, def.terrain.flatThickness()) - 1;
             case SKY, VOID -> seaLevel();
         };
-    }
-
-    private int landHeight(int x, int z) {
-        NoiseConfig noise = def.noise;
-        TerrainConfig terrain = def.terrain;
-        double cont = sampleChannel(noise.continentalness, x, z);
-        double erosion = sampleChannel(noise.erosion, x, z);
-        double weirdness = sampleChannel(noise.weirdness, x, z);
-        double detail = sampleChannel(noise.detail, x, z);
-        double splineContinent = terrain.continentToHeight == null ? 0.0 : terrain.continentToHeight.eval(cont);
-        double h = RouterMath.height(terrain.baseY, splineContinent,
-                erosion, terrain.erosionInfluence,
-                weirdness, terrain.weirdnessJaggedness,
-                detail, terrain.detailAmplitude);
-        double clamped = RouterMath.clamp(h, terrain.minHeight, maxY() - 1);
-        return (int) Math.round(clamped);
     }
 
     public record Column(int height, CustomBiome biome) {
     }
 
-    /**
-     * Height and biome sharing the noise samples (the hot loop needs both; separately they sample the channels three
-     * times). Must stay identical to new Column(surfaceHeight(x, z), biomeAt(x, z)); the determinism tests rely on
-     * it.
-     */
+    /** Height and biome sharing the noise samples: the hot loop needs both, and each channel is sampled once. */
     public Column column(int x, int z) {
-        if (mode != WorldMode.LAND) {
-            return new Column(surfaceHeight(x, z), biomeAt(x, z));
-        }
         NoiseConfig noise = def.noise;
-        TerrainConfig terrain = def.terrain;
         double cont = sampleChannel(noise.continentalness, x, z);
         double erosion = sampleChannel(noise.erosion, x, z);
         double weirdness = sampleChannel(noise.weirdness, x, z);
-        double detail = sampleChannel(noise.detail, x, z);
-        double splineContinent = terrain.continentToHeight == null ? 0.0 : terrain.continentToHeight.eval(cont);
-        double h = RouterMath.height(terrain.baseY, splineContinent,
-                erosion, terrain.erosionInfluence,
-                weirdness, terrain.weirdnessJaggedness,
-                detail, terrain.detailAmplitude);
-        int height = (int) Math.round(RouterMath.clamp(h, terrain.minHeight, maxY() - 1));
-
-        double temperature = sampleChannel(noise.temperature, x, z);
-        double humidity = sampleChannel(noise.humidity, x, z);
-        double depth = RouterMath.clamp((seaLevel() - height) / 64.0, -2.0, 2.0);
-        BiomeSelector.Sample sample = new BiomeSelector.Sample(temperature, humidity, cont, erosion, weirdness, depth);
+        int height;
+        if (mode == WorldMode.LAND) {
+            TerrainConfig terrain = def.terrain;
+            double spline = terrain.continentToHeight == null ? 0.0 : terrain.continentToHeight.eval(cont);
+            double h = terrain.baseY + spline
+                    + terrain.erosionInfluence * erosion
+                    + terrain.weirdnessJaggedness * Math.abs(weirdness) // the weirdness term always lifts
+                    + terrain.detailAmplitude * sampleChannel(noise.detail, x, z);
+            height = (int) Math.round(clamp(h, terrain.minHeight, def.dimension.maxY() - 1));
+        } else {
+            height = surfaceHeight(x, z);
+        }
+        double depth = clamp((seaLevel() - height) / 64.0, -2.0, 2.0);
+        BiomeSelector.Sample sample = new BiomeSelector.Sample(sampleChannel(noise.temperature, x, z),
+                sampleChannel(noise.humidity, x, z), cont, erosion, weirdness, depth);
         return new Column(height, BiomeSelector.select(def.biomes, sample));
     }
 
     public CustomBiome biomeAt(int x, int z) {
-        NoiseConfig noise = def.noise;
-        double temperature = sampleChannel(noise.temperature, x, z);
-        double humidity = sampleChannel(noise.humidity, x, z);
-        double cont = sampleChannel(noise.continentalness, x, z);
-        double erosion = sampleChannel(noise.erosion, x, z);
-        double weirdness = sampleChannel(noise.weirdness, x, z);
-        double depth = RouterMath.clamp((seaLevel() - surfaceHeight(x, z)) / 64.0, -2.0, 2.0);
-        BiomeSelector.Sample sample = new BiomeSelector.Sample(temperature, humidity, cont, erosion, weirdness, depth);
-        return BiomeSelector.select(def.biomes, sample);
+        return column(x, z).biome();
     }
 
     public int minY() {
-        return def.dimension == null ? -64 : def.dimension.minY;
+        return def.dimension.minY;
     }
 
-    private int floorY() {
-        return minY();
-    }
-
-    private int maxY() {
-        return def.dimension == null ? 320 : def.dimension.maxY();
+    private static double clamp(double v, double lo, double hi) {
+        return v < lo ? lo : Math.min(v, hi);
     }
 }
