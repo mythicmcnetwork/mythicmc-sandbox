@@ -2,6 +2,7 @@ package com.mythicmc.sandboxmc.engine.function;
 
 import com.google.gson.reflect.TypeToken;
 import com.mythicmc.sandboxmc.engine.ActionInstance;
+import com.mythicmc.sandboxmc.engine.preset.PresetLibrary;
 import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.util.HouseJsonStore;
 import com.mythicmc.sandboxmc.util.HouseDataArchive;
@@ -93,36 +94,14 @@ public final class FunctionStore {
     /** True on success; no-op if the source is missing, the names match, or newName is taken. */
     public boolean rename(House house, String oldName, String newName) {
         synchronized (files) {
-            Map<String, List<ActionInstance>> m = files.get(house);
-            if (m == null || newName == null || oldName.equals(newName)
-                    || !m.containsKey(oldName) || m.containsKey(newName)) {
-                return false;
-            }
-            Map<String, List<ActionInstance>> rebuilt = new LinkedHashMap<>();
-            for (Map.Entry<String, List<ActionInstance>> e : m.entrySet()) {
-                rebuilt.put(e.getKey().equals(oldName) ? newName : e.getKey(), e.getValue());
-            }
-            m.clear();
-            m.putAll(rebuilt);
-            return true;
+            return PresetLibrary.rename(files.get(house), oldName, newName);
         }
     }
 
     /** Deep copy appended at the end; no-op if the source is missing or newName is blank or taken. */
     public boolean duplicate(House house, String name, String newName) {
         synchronized (files) {
-            Map<String, List<ActionInstance>> m = files.get(house);
-            if (m == null || newName == null || newName.isEmpty()
-                    || !m.containsKey(name) || m.containsKey(newName)) {
-                return false;
-            }
-            List<ActionInstance> source = m.get(name);
-            List<ActionInstance> copy = new ArrayList<>(source.size());
-            for (ActionInstance a : source) {
-                copy.add(new ActionInstance(a.typeId, a.params == null ? null : a.params.deepCopy()));
-            }
-            m.put(newName, copy);
-            return true;
+            return PresetLibrary.duplicate(files.get(house), name, newName);
         }
     }
 
