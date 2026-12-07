@@ -8,7 +8,6 @@ import com.mythicmc.sandboxmc.menu.PaginatedMenu;
 import com.mythicmc.sandboxmc.menu.Style;
 import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
-import com.mythicmc.sandboxmc.sign.SignInput;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.worldgen.gen.GeneratorDef;
@@ -24,13 +23,11 @@ import java.util.UUID;
 
 public final class GeneratorsMenu extends PaginatedMenu<GeneratorDef> {
 
-    private static final int ROWS = 6;
-
     private final GeneratorStore store;
     private final WorldStore worlds;
 
     public GeneratorsMenu(GeneratorStore store, WorldStore worlds, int page) {
-        super(ROWS, Style.TITLE + Style.smallCaps(Strings.text("worldgen.generators-menu.title")), new ArrayList<>(store.all()), page);
+        super(6, Style.TITLE + Style.smallCaps(Strings.text("worldgen.generators-menu.title")), new ArrayList<>(store.all()), page);
         this.store = store;
         this.worlds = worlds;
     }
@@ -87,7 +84,7 @@ public final class GeneratorsMenu extends PaginatedMenu<GeneratorDef> {
             return;
         }
         Sounds.click(player);
-        SignInput.open(player, List.of("", "↑ ↑ ↑ ↑ ↑", Style.smallCaps(Strings.text("worldgen.generators-menu.sign-name")), ""), name -> {
+        GeneratorEditorMenu.sign(player, "", Strings.text("worldgen.generators-menu.sign-name"), name -> {
             String trimmed = name == null ? "" : name.trim();
             if (trimmed.isEmpty()) {
                 Sounds.fail(player);
@@ -126,6 +123,6 @@ public final class GeneratorsMenu extends PaginatedMenu<GeneratorDef> {
 
     @Override
     protected MenuGate gate() {
-        return MenuGate.custom(Strings.text("worldgen.generators-menu.gate"), AdminMode::isActive);
+        return GeneratorEditorMenu.STAFF;
     }
 }

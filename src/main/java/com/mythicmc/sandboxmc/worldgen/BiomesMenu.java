@@ -8,9 +8,7 @@ import com.mythicmc.sandboxmc.menu.ConfirmMenu;
 import com.mythicmc.sandboxmc.menu.ItemBuilder;
 import com.mythicmc.sandboxmc.menu.PaginatedMenu;
 import com.mythicmc.sandboxmc.menu.Style;
-import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
-import com.mythicmc.sandboxmc.sign.SignInput;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.worldgen.gen.CustomBiome;
@@ -21,19 +19,15 @@ import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 
 public final class BiomesMenu extends PaginatedMenu<CustomBiome> {
-
-    private static final int ROWS = 6;
 
     private final GeneratorStore store;
     private final WorldStore worlds;
     private final String genId;
 
     public BiomesMenu(GeneratorStore store, WorldStore worlds, String genId, int page) {
-        super(ROWS, Style.TITLE + Style.smallCaps(Strings.text("worldgen.biomes-menu.title")), new ArrayList<>(store.get(genId).biomes), page);
+        super(6, Style.TITLE + Style.smallCaps(Strings.text("worldgen.biomes-menu.title")), new ArrayList<>(store.get(genId).biomes), page);
         this.store = store;
         this.worlds = worlds;
         this.genId = genId;
@@ -41,9 +35,8 @@ public final class BiomesMenu extends PaginatedMenu<CustomBiome> {
 
     @Override
     protected ItemStack render(CustomBiome biome, int globalIndex) {
-        String color = ColorEditorMenu.hex(biome.style == null ? 0x91BD59 : biome.style.grass);
-        return new ItemBuilder(Material.fromKey(biome.iconKey == null ? "minecraft:grass_block" : biome.iconKey))
-                .name(color + Style.smallCaps(biome.displayName == null ? biome.id : biome.displayName))
+        return new ItemBuilder(Material.fromKey(biome.iconOr("minecraft:grass_block")))
+                .name(ColorEditorMenu.hex(biome.grassColor()) + Style.smallCaps(biome.label()))
                 .lore(Style.LORE + Strings.text("worldgen.biomes-menu.id", "id", biome.id),
                         Style.LORE + Strings.text("worldgen.biomes-menu.temperature", "value", biome.temperature),
                         "",
@@ -61,8 +54,8 @@ public final class BiomesMenu extends PaginatedMenu<CustomBiome> {
     @Override
     protected void onRightClick(Player player, CustomBiome biome, int globalIndex) {
         Sounds.click(player);
-        ItemStack q = new ItemBuilder(Material.fromKey(biome.iconKey == null ? "minecraft:grass_block" : biome.iconKey))
-                .name(Style.DESTRUCTIVE + Style.smallCaps(Strings.text("worldgen.biomes-menu.remove-name", "name", biome.displayName == null ? biome.id : biome.displayName)))
+        ItemStack q = new ItemBuilder(Material.fromKey(biome.iconOr("minecraft:grass_block")))
+                .name(Style.DESTRUCTIVE + Style.smallCaps(Strings.text("worldgen.biomes-menu.remove-name", "name", biome.label())))
                 .lore(Style.LORE + Strings.text("worldgen.biomes-menu.cannot-undo")).build();
         new ConfirmMenu(Strings.text("worldgen.biomes-menu.remove-biome-title"), q, p -> {
             GeneratorDef gen = store.get(genId);
@@ -71,7 +64,7 @@ public final class BiomesMenu extends PaginatedMenu<CustomBiome> {
             Sounds.success(p);
             Msg.changed(p, Msg.WARN, "worldgen.biomes-menu.feedback.subject",
                     "worldgen.biomes-menu.feedback.removed",
-                    "name", MiniText.escape(biome.displayName == null ? biome.id : biome.displayName));
+                    "name", MiniText.escape(biome.label()));
             new BiomesMenu(store, worlds, genId, 0).open(p);
         }, p -> new BiomesMenu(store, worlds, genId, page()).open(p)).open(player);
     }
@@ -92,16 +85,16 @@ public final class BiomesMenu extends PaginatedMenu<CustomBiome> {
                             Style.CTA + Style.smallCaps(Strings.text("worldgen.biomes-menu.click-add")))
                     .build(), this::addBiome);
         }
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text("worldgen.biomes-menu.back"))).build(),
-                p -> { Sounds.click(p); new GeneratorMenu(store, worlds, genId).open(p); });
+        setBack(GeneratorEditorMenu.backItem(Strings.text("worldgen.biomes-menu.back")), p -> {
+            Sounds.click(p);
+            new GeneratorMenu(store, worlds, genId).open(p);
+        });
     }
 
     private void addBiome(Player player) {
         Sounds.click(player);
-        SignInput.open(player, List.of("", "↑ ↑ ↑ ↑ ↑", Style.smallCaps(Strings.text("worldgen.biomes-menu.sign-id")), ""), id -> {
-            String slug = id == null ? "" : id.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]+", "_")
-                    .replaceAll("^_+|_+$", "");
+        GeneratorEditorMenu.sign(player, "", Strings.text("worldgen.biomes-menu.sign-id"), id -> {
+            String slug = GeneratorEditorMenu.slug(id);
             if (slug.isEmpty()) {
                 Sounds.fail(player);
                 new BiomesMenu(store, worlds, genId, page()).open(player);
@@ -131,6 +124,6 @@ public final class BiomesMenu extends PaginatedMenu<CustomBiome> {
 
     @Override
     protected MenuGate gate() {
-        return MenuGate.custom(Strings.text("worldgen.biomes-menu.gate"), AdminMode::isActive);
+        return GeneratorEditorMenu.STAFF;
     }
 }

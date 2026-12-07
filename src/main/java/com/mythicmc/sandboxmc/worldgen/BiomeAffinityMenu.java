@@ -1,6 +1,5 @@
 package com.mythicmc.sandboxmc.worldgen;
 
-import com.mythicmc.sandboxmc.text.Strings;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.SandboxServices;
 import com.mythicmc.sandboxmc.menu.ItemBuilder;
