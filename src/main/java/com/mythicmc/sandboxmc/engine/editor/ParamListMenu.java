@@ -38,7 +38,8 @@ import java.util.function.Consumer;
  */
 public final class ParamListMenu extends ChestMenu {
 
-    private static final int[] CONTENT = contentSlots();
+    /** The 7x3 inside of a six-row chest. */
+    private static final int CONTENT = 21;
 
     private final Engine engine;
     private final House house;
@@ -72,9 +73,9 @@ public final class ParamListMenu extends ChestMenu {
             reg(22, new StaticButton(MenuStack.of(Material.GRAY_DYE, MiniText.mm(Strings.text(
                     "engine.editor.param-list-menu.no-settings.name")), lore)));
         }
-        for (int i = 0; i < specs.size() && i < CONTENT.length; i++) {
+        for (int i = 0; i < specs.size() && i < CONTENT; i++) {
             ParamSpec spec = specs.get(i);
-            reg(CONTENT[i], new MenuButton(() -> renderSpec(spec), (p, c) -> {
+            reg((i / 7 + 1) * 9 + i % 7 + 1, new MenuButton(() -> renderSpec(spec), (p, c) -> {
                 if (spec.coord() != null && c.isSneakClick()) {
                     fillFromSelection(p);
                 } else {
@@ -86,10 +87,10 @@ public final class ParamListMenu extends ChestMenu {
         if (onDelete != null) {
             reg(size.bottomCenter() - 2, new MenuButton(this::renderDelete, (p, c) -> onDelete.run()));
         }
-        reg(size.bottomCenter() - 1, new MenuButton(this::renderBack, (p, c) -> {
-            back.accept(p);
-        }));
-        reg(size.bottomCenter(), new MenuButton(this::renderClose, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter() - 1, new MenuButton(() -> MenuButton.plain(Material.ARROW,
+                "engine.editor.param-list-menu.back"), (p, c) -> back.accept(p)));
+        reg(size.bottomCenter(), new MenuButton(() -> MenuButton.plain(Material.BARRIER,
+                "engine.editor.param-list-menu.close"), (p, c) -> p.closeInventory()));
     }
 
     private ItemStack renderSpec(ParamSpec spec) {
@@ -145,9 +146,7 @@ public final class ParamListMenu extends ChestMenu {
             }
             parts.add(part(p, spec.label(), v == Math.rint(v) ? Long.toString((long) v) : Double.toString(v)));
         }
-        if (onEdited != null) {
-            onEdited.run();
-        }
+        onEdited.run();
         Sounds.success(p);
         announce(p, Msg.SUCCESS, "set", "parts", joinParts(p, parts));
         open0(p, engine, house, type, params, title, onDelete, back, onEdited);
@@ -158,9 +157,7 @@ public final class ParamListMenu extends ChestMenu {
         ParamEditor.edit(p, engine, house, spec, params, () -> {
             // Flush before re-rendering: a nested list's params object is a deserialised copy, so its owner
             // must re-serialise after every edit or Esc drops it.
-            if (onEdited != null) {
-                onEdited.run();
-            }
+            onEdited.run();
             // A cancelled or invalid input leaves params equal to the snapshot, so it says nothing. Nested
             // lists report their own adds and removes.
             if (!before.equals(params) && spec.type() != ParamType.ACTION_LIST
@@ -182,7 +179,7 @@ public final class ParamListMenu extends ChestMenu {
             default -> {
                 String value = String.valueOf(ParamEditor.raw(spec, params));
                 if (spec.type() == ParamType.MATERIAL) {
-                    value = value.substring(value.indexOf(':') + 1).replace('_', ' ');
+                    value = ParamEditor.prettyMaterial(value);
                 }
                 if (value.length() > 40) {
                     value = value.substring(0, 40) + "...";
@@ -224,19 +221,9 @@ public final class ParamListMenu extends ChestMenu {
                 "engine.editor.param-list-menu.delete.name")), lore);
     }
 
-    private ItemStack renderBack() {
-        return MenuStack.of(Material.ARROW, MiniText.mm(Strings.text(
-                "engine.editor.param-list-menu.back.name")), new Lore());
-    }
-
-    private ItemStack renderClose() {
-        return MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text(
-                "engine.editor.param-list-menu.close.name")), new Lore());
-    }
-
     public static void open(Player player, Engine engine, House house, EngineType type, JsonObject params,
                             String title, Runnable onDelete, Consumer<Player> back) {
-        open0(player, engine, house, type, params, title, onDelete, back, null);
+        open0(player, engine, house, type, params, title, onDelete, back, () -> {});
     }
 
     public static void open(Player player, Engine engine, House house, EngineType type, JsonObject params,
@@ -264,17 +251,6 @@ public final class ParamListMenu extends ChestMenu {
             case CONDITION_LIST -> Material.COMPARATOR;
             default -> Material.NAME_TAG;
         };
-    }
-
-    private static int[] contentSlots() {
-        int[] slots = new int[21];
-        int k = 0;
-        for (int row = 1; row <= 3; row++) {
-            for (int col = 1; col <= 7; col++) {
-                slots[k++] = row * 9 + col;
-            }
-        }
-        return slots;
     }
 
     @Override
