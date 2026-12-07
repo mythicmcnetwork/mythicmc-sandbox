@@ -1,5 +1,6 @@
 package com.mythicmc.sandboxmc.container;
 
+import com.mythicmc.sandboxmc.menu.TileButton;
 import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.audit.AuditAction;
 import com.mythicmc.sandboxmc.audit.AuditLog;
@@ -46,19 +47,19 @@ public final class ChestModeMenu extends ChestMenu {
     protected void registerButtons() {
         ChestMode current = house.containers().mode(posKey);
 
-        reg(11, new ChestModeButton(modeIcon(Material.RED_STAINED_GLASS, "#F55C5C",
+        reg(11, anyClick(modeIcon(Material.RED_STAINED_GLASS, "#F55C5C",
                         Strings.text("container.chest-mode-menu.closed.name"),
                         current == ChestMode.CLOSED,
                         Strings.lines("container.chest-mode-menu.closed.lore").toArray(String[]::new)),
                 select(ChestMode.CLOSED)));
 
-        reg(13, new ChestModeButton(modeIcon(Material.LIME_WOOL, "#6CDF6C",
+        reg(13, anyClick(modeIcon(Material.LIME_WOOL, "#6CDF6C",
                         Strings.text("container.chest-mode-menu.open.name"),
                         current == ChestMode.OPEN,
                         Strings.lines("container.chest-mode-menu.open.lore").toArray(String[]::new)),
                 select(ChestMode.OPEN)));
 
-        reg(15, new ChestModeButton(modeIcon(Material.MAGENTA_WOOL, "#E069F5",
+        reg(15, anyClick(modeIcon(Material.MAGENTA_WOOL, "#E069F5",
                         Strings.text("container.chest-mode-menu.replicate.name"),
                         current == ChestMode.REPLICATE,
                         Strings.lines("container.chest-mode-menu.replicate.lore").toArray(String[]::new)),
@@ -69,7 +70,7 @@ public final class ChestModeMenu extends ChestMenu {
         for (String line : Strings.lines("container.chest-mode-menu.edit-contents.lore")) {
             editLore.add(line);
         }
-        reg(size.bottomCenter() - 1, new ChestModeButton(
+        reg(size.bottomCenter() - 1, anyClick(
                 MenuStack.of(editIcon != null ? editIcon : Material.CHEST,
                         MiniText.mm(Strings.text("container.chest-mode-menu.edit-contents.name")), editLore),
                 player -> Containers.openStorage(player, house, posKey, block)));
@@ -112,5 +113,10 @@ public final class ChestModeMenu extends ChestMenu {
     @Override
     protected MenuGate gate() {
         return Gates.of(Capability.CONTAINERS);
+    }
+
+    /** A tile that runs {@code action} on any click, left or right. */
+    private static TileButton anyClick(ItemStack item, Consumer<Player> action) {
+        return new TileButton(item, action, action);
     }
 }

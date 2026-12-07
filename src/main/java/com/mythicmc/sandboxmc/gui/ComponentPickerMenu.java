@@ -100,7 +100,7 @@ public final class ComponentPickerMenu extends ChestMenu {
 
     private void create(Player player) {
         SignUX.display(player, SignUX.inputLines(Strings.text("gui.component-picker-menu.create.prompt")), inputs -> {
-            String id = GuiIds.sanitize(inputs[0]);
+            String id = HouseIdListMenu.sanitizeId(inputs[0]);
             if (id.isEmpty()) {
                 Sounds.fail(player);
                 reopen(player);

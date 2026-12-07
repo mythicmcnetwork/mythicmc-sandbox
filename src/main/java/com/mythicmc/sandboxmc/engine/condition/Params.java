@@ -3,33 +3,28 @@ package com.mythicmc.sandboxmc.engine.condition;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+/** Lenient reads: a missing, blank or malformed value is the default, so a condition never fails on input. */
 final class Params {
 
     private Params() {
     }
 
     static String str(JsonObject params, String key, String def) {
-        if (params == null) {
-            return def;
-        }
-        JsonElement el = params.get(key);
+        JsonElement el = params == null ? null : params.get(key);
         if (el == null || el.isJsonNull()) {
             return def;
         }
         try {
             return el.getAsString();
-        } catch (Exception e) {
+        } catch (UnsupportedOperationException | IllegalStateException e) {
             return def;
         }
     }
 
     static double dbl(JsonObject params, String key, double def) {
-        String raw = str(params, key, null);
-        if (raw == null || raw.isBlank()) {
-            return def;
-        }
+        String raw = str(params, key, "");
         try {
-            return Double.parseDouble(raw.trim());
+            return raw.isBlank() ? def : Double.parseDouble(raw.trim());
         } catch (NumberFormatException e) {
             return def;
         }
@@ -40,10 +35,7 @@ final class Params {
     }
 
     static boolean bool(JsonObject params, String key, boolean def) {
-        String raw = str(params, key, null);
-        if (raw == null || raw.isBlank()) {
-            return def;
-        }
-        return Boolean.parseBoolean(raw.trim());
+        String raw = str(params, key, "");
+        return raw.isBlank() ? def : Boolean.parseBoolean(raw.trim());
     }
 }

@@ -15,46 +15,28 @@ import java.util.List;
 public final class Pattern {
 
     public static final int MAX_CHANNELS = 4;
-
     public static final int PAGE = 8;
-
     public static final int MIN_STEPS = PAGE;
     public static final int MAX_STEPS = 32;
-
     public static final int MIN_BPM = 40;
     public static final int MAX_BPM = 300;
-
     public static final int STEPS_PER_BEAT = 4;
 
     public int bpm = 120;
     public int steps = 16;
     public final List<PatternChannel> channels = new ArrayList<>();
 
-    public Pattern() {
-    }
-
-    /** A starter pattern that already sounds like something: four channels, a beat on the first two. */
+    /** A starter pattern that already sounds like something: a beat on kick, snare and hat, two lead notes. */
     public static Pattern starter() {
-        Pattern pattern = new Pattern();
-        PatternChannel kick = new PatternChannel("minecraft:block.note_block.bass", 0);
-        PatternChannel snare = new PatternChannel("minecraft:block.note_block.snare", 12);
-        PatternChannel hat = new PatternChannel("minecraft:block.note_block.hat", 18);
-        PatternChannel lead = new PatternChannel("minecraft:block.note_block.harp", 15);
-        for (int i = 0; i < pattern.steps; i += 4) {
-            kick.on[i] = true;
+        Pattern pattern = blank();
+        pattern.channels.getLast().note = 15;
+        for (int i = 0; i < pattern.steps; i++) {
+            pattern.channels.get(0).on[i] = i % 4 == 0;
+            pattern.channels.get(1).on[i] = i % 8 == 4;
+            pattern.channels.get(2).on[i] = i % 4 == 2;
         }
-        for (int i = 4; i < pattern.steps; i += 8) {
-            snare.on[i] = true;
-        }
-        for (int i = 2; i < pattern.steps; i += 4) {
-            hat.on[i] = true;
-        }
-        lead.on[0] = true;
-        lead.on[6] = true;
-        pattern.channels.add(kick);
-        pattern.channels.add(snare);
-        pattern.channels.add(hat);
-        pattern.channels.add(lead);
+        pattern.channels.get(3).on[0] = true;
+        pattern.channels.get(3).on[6] = true;
         return pattern;
     }
 
@@ -91,13 +73,7 @@ public final class Pattern {
     }
 
     public List<PatternChannel> at(int step) {
-        List<PatternChannel> hits = new ArrayList<>(channels.size());
-        for (PatternChannel channel : channels) {
-            if (!channel.muted && channel.on(step)) {
-                hits.add(channel);
-            }
-        }
-        return hits;
+        return channels.stream().filter(channel -> !channel.muted && channel.on(step)).toList();
     }
 
     /**
@@ -135,9 +111,7 @@ public final class Pattern {
         Pattern copy = new Pattern();
         copy.bpm = bpm;
         copy.steps = steps;
-        for (PatternChannel channel : channels) {
-            copy.channels.add(channel.copy());
-        }
+        channels.forEach(channel -> copy.channels.add(channel.copy()));
         return copy;
     }
 }

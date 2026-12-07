@@ -27,7 +27,7 @@ public final class HouseManageMenu extends ChestMenu {
     public HouseManageMenu() {
         super("Sandbox Manager", ChestSize.SIX);
         this.results = new MenuList<SandboxFeatures.Feature>(this, ChestLayouts.INSIDE,
-                feature -> new HouseTileButton(SandboxFeatures.result(feature), feature.opener()))
+                feature -> TileButton.any(SandboxFeatures.result(feature), feature.opener()))
                 .withSearch(search);
     }
 
@@ -58,20 +58,20 @@ public final class HouseManageMenu extends ChestMenu {
             reg(size.bottomCenter() + 1, new MenuSearchButton<>(search));
         }
 
-        reg(size.bottomCenter(), new HouseTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuStack.of(Material.fromKey("minecraft:barrier"),
                         MiniText.mm("<red>Close"),
                         new Lore()),
                 Player::closeInventory));
     }
 
-    private static HouseTileButton feature(String label) {
+    private static TileButton feature(String label) {
         SandboxFeatures.Feature feature = SandboxFeatures.all().stream()
                 .filter(f -> f.label().equals(label)).findFirst().orElseThrow();
-        return new HouseTileButton(SandboxFeatures.tile(feature), feature.opener());
+        return TileButton.any(SandboxFeatures.tile(feature), feature.opener());
     }
 
-    private static HouseTileButton suite(SandboxFeatures.Category category, String hex, String icon, String cmd,
+    private static TileButton suite(SandboxFeatures.Category category, String hex, String icon, String cmd,
                                          Consumer<Player> opener) {
         List<String> labels = SandboxFeatures.hub(category).stream().map(SandboxFeatures.Feature::label).toList();
         String inside = labels.size() == 1 ? labels.getFirst()
@@ -82,7 +82,7 @@ public final class HouseManageMenu extends ChestMenu {
                 .wrap("<gray>" + MiniText.escape(inside) + ".")
                 .addEmpty()
                 .add("<cta>Click to open!");
-        return new HouseTileButton(MenuStack.of(Material.fromKey(category == SandboxFeatures.Category.CONTENT
+        return TileButton.any(MenuStack.of(Material.fromKey(category == SandboxFeatures.Category.CONTENT
                         ? "minecraft:player_head" : category == SandboxFeatures.Category.LOGIC
                         ? "minecraft:command_block" : "minecraft:firework_rocket"),
                 SandboxFeatures.name(hex, icon, category.label), lore), opener);

@@ -7,7 +7,6 @@ import com.mythicmc.sandboxmc.core.gui.layout.ChestLayouts;
 import com.mythicmc.sandboxmc.core.gui.listing.MenuList;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
-import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.hologram.HologramEntity;
 import com.mythicmc.sandboxmc.npc.Npc;
 import com.mythicmc.sandboxmc.npc.SpawnableEntities;
@@ -16,14 +15,11 @@ import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.text.Strings;
-import net.kyori.adventure.text.Component;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
-import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -54,51 +50,37 @@ public final class LinkNpcMenu extends ChestMenu {
         if (instance == null) {
             return List.of();
         }
-        List<Npc> found = new ArrayList<>();
-        for (var entity : instance.getEntities()) {
-            if (entity instanceof Npc npc) {
-                found.add(npc);
-            }
-        }
-        return found;
+        return instance.getEntities().stream().filter(e -> e instanceof Npc).map(e -> (Npc) e).toList();
     }
 
     @Override
     protected void registerButtons() {
-        menuList.distribute(new ArrayList<>(npcs), this::reg);
+        menuList.distribute(npcs, this::reg);
         if (npcs.isEmpty()) {
-            reg(size.middleCenter(), new DecorTileButton(emptyTile(), player -> Sounds.fail(player)));
+            reg(size.middleCenter(), TileButton.any(MenuBar.tile(Material.BARRIER,
+                    Strings.text("menu.link-npc-menu.empty.name"),
+                    MenuBar.wrapped(Strings.text("menu.link-npc-menu.empty.description"))), Sounds::fail));
         }
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(Strings.text("menu.link-npc-menu.back-to-hologram")),
                 player -> new HologramMenu(holo).open(player)));
-        reg(size.bottomCenter(), new DecorTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
     }
 
     private ChestButton row(Npc npc) {
         Material icon = SpawnableEntities.icon(npc.getEntityType());
-        String pretty = SpawnableEntities.prettyName(npc.getEntityType());
         Pos pos = npc.getPosition();
         boolean current = npc.equals(holo.linkedNpc());
         HologramEntity existing = npc.engineId() == null ? null : links.get(npc.engineId());
-
-        Lore lore = new Lore();
-        lore.add(Strings.text("menu.link-npc-menu.row.position",
+        Lore lore = MenuBar.lines(Strings.text("menu.link-npc-menu.row.position",
                 "x", round(pos.x()), "y", round(pos.y()), "z", round(pos.z())));
         if (existing != null && existing != holo) {
             lore.add(Strings.text("menu.link-npc-menu.row.has-hologram"));
         }
-        lore.addEmpty();
-        lore.add(current ? Strings.text("menu.link-npc-menu.row.here")
-                : Strings.text("menu.link-npc-menu.row.link-cta"));
-
-        var builder = MenuStack.of(icon != null ? icon : Material.VILLAGER_SPAWN_EGG).hideFlags()
-                .name(MiniText.mm("<title>" + pretty)).lore(lore);
-        if (current) {
-            builder.glowing();
-        }
-        return new DecorTileButton(builder.build(), player -> link(player, npc));
+        lore.addEmpty().add(Strings.text(current ? "menu.link-npc-menu.row.here" : "menu.link-npc-menu.row.link-cta"));
+        return TileButton.any(MenuBar.tile(icon != null ? icon : Material.VILLAGER_SPAWN_EGG,
+                "<title>" + SpawnableEntities.prettyName(npc.getEntityType()), lore, current), player -> link(player, npc));
     }
 
     private void link(Player player, Npc npc) {
@@ -113,13 +95,6 @@ public final class LinkNpcMenu extends ChestMenu {
         Msg.banner(player, Msg.SUCCESS, "CLICK", Strings.text("menu.link-npc-menu.link.success",
                 "entity", SpawnableEntities.prettyName(npc.getEntityType())));
         new HologramMenu(holo).open(player);
-    }
-
-    private ItemStack emptyTile() {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("menu.link-npc-menu.empty.description"));
-        Component name = MiniText.mm(Strings.text("menu.link-npc-menu.empty.name"));
-        return MenuStack.of(Material.BARRIER, name, lore);
     }
 
     private static String round(double value) {

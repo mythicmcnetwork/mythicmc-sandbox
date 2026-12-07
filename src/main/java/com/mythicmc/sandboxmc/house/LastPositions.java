@@ -1,15 +1,9 @@
 package com.mythicmc.sandboxmc.house;
 
-import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
-import com.mythicmc.sandboxmc.util.AtomicWrite;
 import net.minestom.server.coordinate.Pos;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
 import java.lang.reflect.Type;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -22,8 +16,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class LastPositions {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(LastPositions.class);
-    private static final Gson GSON = new Gson();
     private static final Type SHAPE = new TypeToken<HashMap<String, Spot>>() { }.getType();
 
     private record Spot(double x, double y, double z, float yaw, float pitch) {
@@ -40,17 +32,13 @@ public final class LastPositions {
     public static LastPositions load(Path houseDir) {
         Path file = houseDir.resolve("last-positions.json");
         Map<String, Spot> spots = new ConcurrentHashMap<>();
-        if (Files.exists(file)) {
-            try {
-                Map<String, Spot> loaded = GSON.fromJson(Files.readString(file), SHAPE);
-                if (loaded != null) {
-                    loaded.forEach((id, spot) -> {
-                        if (id != null && spot != null) spots.put(id, spot);
-                    });
+        Map<String, Spot> loaded = JsonFile.read(file, SHAPE);
+        if (loaded != null) {
+            loaded.forEach((id, spot) -> {
+                if (id != null && spot != null) {
+                    spots.put(id, spot);
                 }
-            } catch (IOException | RuntimeException e) {
-                LOGGER.warn("Failed to read last positions from {}: {}", file, e.getMessage());
-            }
+            });
         }
         return new LastPositions(spots, file);
     }
@@ -68,13 +56,6 @@ public final class LastPositions {
     }
 
     public boolean save() {
-        try {
-            Files.createDirectories(file.getParent());
-            AtomicWrite.writeString(file, GSON.toJson(new HashMap<>(spots), SHAPE));
-            return true;
-        } catch (IOException e) {
-            LOGGER.error("Failed to write last positions to {}: {}", file, e.getMessage());
-            return false;
-        }
+        return JsonFile.write(file, new HashMap<>(spots), SHAPE);
     }
 }

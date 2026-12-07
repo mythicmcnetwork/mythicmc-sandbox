@@ -1,20 +1,17 @@
 package com.mythicmc.sandboxmc.menu;
 
-import com.mythicmc.sandboxmc.permission.Gates;
-import com.mythicmc.sandboxmc.core.gui.ButtonClick;
-import com.mythicmc.sandboxmc.core.gui.ChestButton;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestMenuInv;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
-import com.mythicmc.sandboxmc.core.gui.util.Lore;
-import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
-import com.mythicmc.sandboxmc.text.Msg;
+import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.item.MaterialCatalog;
 import com.mythicmc.sandboxmc.npc.Npc;
 import com.mythicmc.sandboxmc.permission.Capability;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.sound.Sounds;
+import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.text.Strings;
 import net.minestom.server.entity.EquipmentSlot;
 import net.minestom.server.entity.Player;
@@ -33,9 +30,20 @@ import java.util.List;
  */
 public final class NpcEquipmentMenu extends ChestMenu {
 
-    private static final EquipmentSlot[] SLOTS = {
-            EquipmentSlot.HELMET, EquipmentSlot.CHESTPLATE, EquipmentSlot.LEGGINGS,
-            EquipmentSlot.BOOTS, EquipmentSlot.MAIN_HAND, EquipmentSlot.OFF_HAND};
+    /** {@code placeholder} stands in for an empty slot. */
+    private record Gear(EquipmentSlot slot, String labelKey, Material placeholder) {
+        String label() {
+            return Strings.text("menu.npc-equipment-menu.label." + labelKey);
+        }
+    }
+
+    private static final List<Gear> GEAR = List.of(
+            new Gear(EquipmentSlot.HELMET, "head", Material.LEATHER_HELMET),
+            new Gear(EquipmentSlot.CHESTPLATE, "chest", Material.LEATHER_CHESTPLATE),
+            new Gear(EquipmentSlot.LEGGINGS, "legs", Material.LEATHER_LEGGINGS),
+            new Gear(EquipmentSlot.BOOTS, "feet", Material.LEATHER_BOOTS),
+            new Gear(EquipmentSlot.MAIN_HAND, "main-hand", Material.WOODEN_SWORD),
+            new Gear(EquipmentSlot.OFF_HAND, "off-hand", Material.SHIELD));
 
     private static final int FIRST_SLOT = 11;
 
@@ -52,13 +60,38 @@ public final class NpcEquipmentMenu extends ChestMenu {
 
     @Override
     protected void registerButtons() {
-        for (int i = 0; i < SLOTS.length; i++) {
-            reg(FIRST_SLOT + i, new SlotButton(SLOTS[i]));
+        for (int i = 0; i < GEAR.size(); i++) {
+            Gear gear = GEAR.get(i);
+            int slot = FIRST_SLOT + i;
+            reg(slot, new TileButton(p -> tile(gear), (p, click) -> {
+                if (click.isRightClick()) {
+                    takeOff(p, gear, slot);
+                } else {
+                    putOn(p, gear, slot);
+                }
+            }));
         }
-
         reg(size.bottomCenter() - 1, new TileButton(MenuBar.back(Strings.text("menu.npc-equipment-menu.back.destination")),
                 player -> new NpcEditMenu(npc).open(player)));
         reg(size.bottomCenter(), new TileButton(MenuBar.close(), Player::closeInventory));
+    }
+
+    private ItemStack tile(Gear gear) {
+        ItemStack worn = npc.getEquipment(gear.slot());
+        boolean empty = worn == null || worn.isAir();
+        var lore = MenuBar.lines(
+                Strings.text("menu.npc-equipment-menu.slot.worn-on", "slot", gear.label().toLowerCase()), "",
+                empty ? Strings.text("menu.npc-equipment-menu.slot.empty")
+                        : Strings.text("menu.npc-equipment-menu.slot.wearing", "material", MaterialCatalog.prettyName(worn.material())),
+                "", Strings.text("menu.npc-equipment-menu.slot.put-cta"));
+        if (!empty) {
+            lore.add(Strings.text("menu.npc-equipment-menu.slot.take-off-cta"));
+        }
+        // The worn item itself, so an enchanted helmet looks enchanted; a leather stand-in when empty.
+        return MenuStack.extraLore(empty ? ItemStack.of(gear.placeholder()) : worn, lore)
+                .name(MiniText.mm("<title>" + gear.label()))
+                .hideFlags()
+                .build();
     }
 
     @Override
@@ -68,26 +101,19 @@ public final class NpcEquipmentMenu extends ChestMenu {
         if (held == null || held.isAir()) {
             return;
         }
-        int dressed = 0;
-        EquipmentSlot last = null;
-        for (int slot : slots) {
-            EquipmentSlot equipmentSlot = at(slot);
-            if (equipmentSlot != null) {
-                npc.setEquipment(equipmentSlot, held.withAmount(1));
-                ChestMenuInv.rerenderButton(slot, player);
-                dressed++;
-                last = equipmentSlot;
-            }
+        List<Integer> dressed = slots.stream().filter(s -> s >= FIRST_SLOT && s < FIRST_SLOT + GEAR.size()).toList();
+        for (int slot : dressed) {
+            npc.setEquipment(GEAR.get(slot - FIRST_SLOT).slot(), held.withAmount(1));
+            ChestMenuInv.rerenderButton(slot, player);
         }
-        if (dressed > 0) {
+        if (dressed.size() == 1) {
             Sounds.success(player);
-            if (dressed == 1) {
-                announceWorn(player, held, last);
-            } else {
-                Msg.changed(player, Msg.SUCCESS, "menu.npc-equipment-menu.feedback.subject",
-                        "menu.npc-equipment-menu.feedback.dragged", "item", MaterialCatalog.prettyName(held.material()),
-                        "count", dressed);
-            }
+            announceWorn(player, held, GEAR.get(dressed.getFirst() - FIRST_SLOT));
+        } else if (dressed.size() > 1) {
+            Sounds.success(player);
+            Msg.changed(player, Msg.SUCCESS, "menu.npc-equipment-menu.feedback.subject",
+                    "menu.npc-equipment-menu.feedback.dragged", "item", MaterialCatalog.prettyName(held.material()),
+                    "count", dressed.size());
         }
     }
 
@@ -98,125 +124,42 @@ public final class NpcEquipmentMenu extends ChestMenu {
     @Override
     public void handleClickPlayerInventoryWhileOpen(InventoryPreClickEvent event) {
         Click click = event.getClick();
-        boolean movesWithinOwnInventory = click instanceof Click.Left
-                || click instanceof Click.Right
-                || click instanceof Click.Drag;
-        if (!movesWithinOwnInventory) {
+        if (!(click instanceof Click.Left || click instanceof Click.Right || click instanceof Click.Drag)) {
             event.setCancelled(true);
         }
     }
 
-    private EquipmentSlot at(int slot) {
-        int index = slot - FIRST_SLOT;
-        return index >= 0 && index < SLOTS.length ? SLOTS[index] : null;
-    }
-
-    private final class SlotButton implements ChestButton {
-
-        private final EquipmentSlot equipmentSlot;
-
-        private SlotButton(EquipmentSlot equipmentSlot) {
-            this.equipmentSlot = equipmentSlot;
-        }
-
-        @Override
-        public void clickButton(Player player, ButtonClick click) {
-            if (click.isRightClick()) {
-                clear(player, equipmentSlot);
-                return;
-            }
-            set(player, equipmentSlot);
-        }
-
-        @Override
-        public ItemStack renderButton(Player player) {
-            ItemStack worn = npc.getEquipment(equipmentSlot);
-            boolean empty = worn == null || worn.isAir();
-
-            Lore lore = new Lore();
-            lore.add(Strings.text("menu.npc-equipment-menu.slot.worn-on", "slot", label(equipmentSlot).toLowerCase()));
-            lore.addEmpty();
-            lore.add(empty
-                    ? Strings.text("menu.npc-equipment-menu.slot.empty")
-                    : Strings.text("menu.npc-equipment-menu.slot.wearing", "material", MaterialCatalog.prettyName(worn.material())));
-            lore.addEmpty();
-            lore.add(Strings.text("menu.npc-equipment-menu.slot.put-cta"));
-            if (!empty) {
-                lore.add(Strings.text("menu.npc-equipment-menu.slot.take-off-cta"));
-            }
-            // The worn item itself, so an enchanted helmet looks enchanted; a leather stand-in when empty.
-            ItemStack icon = empty ? ItemStack.of(placeholder(equipmentSlot)) : worn;
-            return MenuStack.extraLore(icon, lore)
-                    .name(MiniText.mm("<title>" + label(equipmentSlot)))
-                    .hideFlags()
-                    .build();
-        }
-    }
-
-    private void set(Player player, EquipmentSlot equipmentSlot) {
+    private void putOn(Player player, Gear gear, int slot) {
         ItemStack held = player.getInventory().getCursorItem();
         if (held == null || held.isAir()) {
             Sounds.fail(player);
-            player.sendActionBar(MiniText.mm(
-                    Strings.text("menu.npc-equipment-menu.pickup-first")));
+            player.sendActionBar(MiniText.mm(Strings.text("menu.npc-equipment-menu.pickup-first")));
             return;
         }
         // One copy: the player keeps what they were holding.
-        npc.setEquipment(equipmentSlot, held.withAmount(1));
+        npc.setEquipment(gear.slot(), held.withAmount(1));
         Sounds.success(player);
-        announceWorn(player, held, equipmentSlot);
-        rerender(player, equipmentSlot);
+        announceWorn(player, held, gear);
+        ChestMenuInv.rerenderButton(slot, player);
     }
 
-    private void clear(Player player, EquipmentSlot equipmentSlot) {
-        ItemStack worn = npc.getEquipment(equipmentSlot);
+    private void takeOff(Player player, Gear gear, int slot) {
+        ItemStack worn = npc.getEquipment(gear.slot());
         if (worn == null || worn.isAir()) {
             Sounds.fail(player);
             return;
         }
-        npc.setEquipment(equipmentSlot, ItemStack.AIR);
+        npc.setEquipment(gear.slot(), ItemStack.AIR);
         Sounds.click(player);
         Msg.changed(player, Msg.WARN, "menu.npc-equipment-menu.feedback.subject",
-                "menu.npc-equipment-menu.feedback.removed", "slot", label(equipmentSlot).toLowerCase());
-        rerender(player, equipmentSlot);
+                "menu.npc-equipment-menu.feedback.removed", "slot", gear.label().toLowerCase());
+        ChestMenuInv.rerenderButton(slot, player);
     }
 
-    private void announceWorn(Player player, ItemStack item, EquipmentSlot equipmentSlot) {
+    private static void announceWorn(Player player, ItemStack item, Gear gear) {
         Msg.changed(player, Msg.SUCCESS, "menu.npc-equipment-menu.feedback.subject",
                 "menu.npc-equipment-menu.feedback.worn", "item", MaterialCatalog.prettyName(item.material()),
-                "slot", label(equipmentSlot).toLowerCase());
-    }
-
-    private void rerender(Player player, EquipmentSlot equipmentSlot) {
-        for (int i = 0; i < SLOTS.length; i++) {
-            if (SLOTS[i] == equipmentSlot) {
-                ChestMenuInv.rerenderButton(FIRST_SLOT + i, player);
-                return;
-            }
-        }
-    }
-
-    private static Material placeholder(EquipmentSlot equipmentSlot) {
-        return switch (equipmentSlot) {
-            case HELMET -> Material.LEATHER_HELMET;
-            case CHESTPLATE -> Material.LEATHER_CHESTPLATE;
-            case LEGGINGS -> Material.LEATHER_LEGGINGS;
-            case BOOTS -> Material.LEATHER_BOOTS;
-            case OFF_HAND -> Material.SHIELD;
-            default -> Material.WOODEN_SWORD;
-        };
-    }
-
-    private static String label(EquipmentSlot equipmentSlot) {
-        return switch (equipmentSlot) {
-            case HELMET -> Strings.text("menu.npc-equipment-menu.label.head");
-            case CHESTPLATE -> Strings.text("menu.npc-equipment-menu.label.chest");
-            case LEGGINGS -> Strings.text("menu.npc-equipment-menu.label.legs");
-            case BOOTS -> Strings.text("menu.npc-equipment-menu.label.feet");
-            case MAIN_HAND -> Strings.text("menu.npc-equipment-menu.label.main-hand");
-            case OFF_HAND -> Strings.text("menu.npc-equipment-menu.label.off-hand");
-            default -> equipmentSlot.name();
-        };
+                "slot", gear.label().toLowerCase());
     }
 
     @Override

@@ -44,7 +44,7 @@ public final class HouseIconMenu extends ChestMenu {
         this.slot = slot;
         this.query = query;
         this.list = new MenuList<Material>(this, ChestLayouts.INSIDE,
-                material -> new HouseTileButton(materialTile(material), p -> choose(p, material)))
+                material -> TileButton.any(materialTile(material), p -> choose(p, material)))
                 .withSearch(Materials::prettyName);
         setTitleFunction(player -> list.titleWithPages(MiniText.mm(Strings.text("menu.house-icon-menu.title"))));
     }
@@ -62,11 +62,11 @@ public final class HouseIconMenu extends ChestMenu {
     protected void registerButtons() {
         list.distribute(new ArrayList<>(Materials.matching(query)), this::reg);
 
-        reg(size.bottomCenter() - 1, new HouseTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuStack.of(Material.ARROW,
                         MiniText.mm(Strings.text("menu.house-icon-menu.back")), new Lore()),
                 this::back));
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
     }
 
     private HouseSettings settings() {

@@ -35,27 +35,4 @@ public final class BiomeStyle {
     public static BiomeStyle vanillaDefault() {
         return new BiomeStyle(0x91BD59, 0x77AB2F, 0xAEA42A, 0x44AFF5, 0x78A7FF, 0xC0D8FF, 0x050533);
     }
-
-    public BiomeStyle copy() {
-        BiomeStyle s = new BiomeStyle(grass, foliage, dryFoliage, water, sky, fog, waterFog);
-        s.grassColorModifier = grassColorModifier;
-        if (attributes != null) {
-            for (Map.Entry<String, EnvAttrValue> e : attributes.entrySet()) {
-                s.attributes.put(e.getKey(), e.getValue() == null ? null : e.getValue().copy());
-            }
-        }
-        return s;
-    }
-
-    public String token() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(grass).append(',').append(foliage).append(',').append(dryFoliage).append(',')
-                .append(water).append(',').append(sky).append(',').append(fog).append(',')
-                .append(waterFog).append(',').append(grassColorModifier);
-        if (attributes != null) {
-            attributes.forEach((k, v) -> sb.append('|').append(k).append('=')
-                    .append(v == null ? "null" : v.token()));
-        }
-        return sb.toString();
-    }
 }

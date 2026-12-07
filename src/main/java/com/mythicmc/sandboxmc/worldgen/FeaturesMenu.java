@@ -7,9 +7,7 @@ import com.mythicmc.sandboxmc.menu.ConfirmMenu;
 import com.mythicmc.sandboxmc.menu.ItemBuilder;
 import com.mythicmc.sandboxmc.menu.PaginatedMenu;
 import com.mythicmc.sandboxmc.menu.Style;
-import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
-import com.mythicmc.sandboxmc.sign.SignInput;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.worldgen.gen.FeatureDef;
@@ -20,19 +18,15 @@ import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 
 public final class FeaturesMenu extends PaginatedMenu<FeatureDef> {
-
-    private static final int ROWS = 6;
 
     private final GeneratorStore store;
     private final WorldStore worlds;
     private final String genId;
 
     public FeaturesMenu(GeneratorStore store, WorldStore worlds, String genId, int page) {
-        super(ROWS, Style.TITLE + Style.smallCaps(Strings.text("worldgen.features-menu.title")), new ArrayList<>(store.get(genId).features), page);
+        super(6, Style.TITLE + Style.smallCaps(Strings.text("worldgen.features-menu.title")), new ArrayList<>(store.get(genId).features), page);
         this.store = store;
         this.worlds = worlds;
         this.genId = genId;
@@ -96,16 +90,16 @@ public final class FeaturesMenu extends PaginatedMenu<FeatureDef> {
                             Style.CTA + Style.smallCaps(Strings.text("worldgen.features-menu.click-to-add")))
                     .build(), this::addFeature);
         }
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text("worldgen.features-menu.back"))).build(),
-                p -> { Sounds.click(p); new GeneratorMenu(store, worlds, genId).open(p); });
+        setBack(GeneratorEditorMenu.backItem(Strings.text("worldgen.features-menu.back")), p -> {
+            Sounds.click(p);
+            new GeneratorMenu(store, worlds, genId).open(p);
+        });
     }
 
     private void addFeature(Player player) {
         Sounds.click(player);
-        SignInput.open(player, List.of("", "↑ ↑ ↑ ↑ ↑", Style.smallCaps(Strings.text("worldgen.features-menu.sign-feature-id")), ""), id -> {
-            String slug = id == null ? "" : id.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]+", "_")
-                    .replaceAll("^_+|_+$", "");
+        GeneratorEditorMenu.sign(player, "", Strings.text("worldgen.features-menu.sign-feature-id"), id -> {
+            String slug = GeneratorEditorMenu.slug(id);
             if (slug.isEmpty()) {
                 Sounds.fail(player);
                 new FeaturesMenu(store, worlds, genId, page()).open(player);
@@ -126,6 +120,6 @@ public final class FeaturesMenu extends PaginatedMenu<FeatureDef> {
 
     @Override
     protected MenuGate gate() {
-        return MenuGate.custom(Strings.text("worldgen.features-menu.gate"), AdminMode::isActive);
+        return GeneratorEditorMenu.STAFF;
     }
 }

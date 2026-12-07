@@ -1,81 +1,60 @@
 package com.mythicmc.sandboxmc.worldgen;
 
-import com.mythicmc.sandboxmc.menu.ItemBuilder;
-import com.mythicmc.sandboxmc.menu.Menu;
 import com.mythicmc.sandboxmc.menu.Style;
-import com.mythicmc.sandboxmc.text.Strings;
-import com.mythicmc.sandboxmc.permission.AdminMode;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.sound.Sounds;
-import com.mythicmc.sandboxmc.worldgen.gen.GeneratorDef;
+import com.mythicmc.sandboxmc.text.Strings;
 import com.mythicmc.sandboxmc.worldgen.gen.GeneratorStore;
+import com.mythicmc.sandboxmc.worldgen.gen.NoiseConfig;
 import com.mythicmc.sandboxmc.worldgen.gen.NoiseLayer;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.Material;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
 
-public final class NoiseLayersMenu extends Menu {
+public final class NoiseLayersMenu extends GeneratorEditorMenu {
 
-    private static final String[] KEYS = {
-            "continentalness", "erosion", "weirdness", "temperature",
-            "humidity", "detail"};
-    private static final String[] COLORS = {
-            "#7be05d", "#c79a6b", "#c792ea", "#F55C5C", "#54e0a0", "#54b4f0"};
-    private static final int[] SLOTS = {10, 11, 12, 13, 19, 20};
+    /** The generator's noise channels, with the tile each sits on. */
+    enum Channel {
+        CONTINENTALNESS("#7be05d", 10, n -> n.continentalness),
+        EROSION("#c79a6b", 11, n -> n.erosion),
+        WEIRDNESS("#c792ea", 12, n -> n.weirdness),
+        TEMPERATURE("#F55C5C", 13, n -> n.temperature),
+        HUMIDITY("#54e0a0", 19, n -> n.humidity),
+        DETAIL("#54b4f0", 20, n -> n.detail);
 
-    private final GeneratorStore store;
-    private final WorldStore worlds;
-    private final String genId;
+        final String color;
+        final int slot;
+        final Function<NoiseConfig, NoiseLayer> layer;
 
-    public NoiseLayersMenu(GeneratorStore store, WorldStore worlds, String genId) {
-        super(6, Style.TITLE + Style.smallCaps(Strings.text("worldgen.noise-layers-menu.title")));
-        this.store = store;
-        this.worlds = worlds;
-        this.genId = genId;
-        build();
-    }
-
-    private void build() {
-        GeneratorDef gen = store.get(genId);
-        for (int i = 0; i < KEYS.length; i++) {
-            String key = KEYS[i];
-            String color = COLORS[i];
-            NoiseLayer layer = NoiseLayerMenu.layerOf(gen, key);
-            setButton(SLOTS[i], new ItemBuilder(Material.fromKey("minecraft:note_block"))
-                    .name(color + Style.smallCaps(pretty(key)))
-                .lore(Style.LORE + Strings.text("worldgen.noise-layers-menu.octaves", "count", layer.octaves),
-                        Style.LORE + Strings.text("worldgen.noise-layers-menu.amplitude", "value", layer.amplitude),
-                            "",
-                        Style.CTA + Style.smallCaps(Strings.text("worldgen.noise-layers-menu.edit")))
-                    .build(), p -> { Sounds.click(p); new NoiseLayerMenu(store, worlds, genId, key).open(p); });
+        Channel(String color, int slot, Function<NoiseConfig, NoiseLayer> layer) {
+            this.color = color;
+            this.slot = slot;
+            this.layer = layer;
         }
 
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text("worldgen.noise-layers-menu.back"))).build(),
-                p -> { Sounds.click(p); new GeneratorMenu(store, worlds, genId).open(p); });
-        setClose(new ItemBuilder(Material.fromKey("minecraft:barrier"))
-                .name(Style.DESTRUCTIVE + Style.smallCaps(Strings.text("worldgen.noise-layers-menu.close"))).build(), Player::closeInventory);
+        String label() {
+            return Strings.text("worldgen.noise-layers-menu.name." + name().toLowerCase(Locale.ROOT));
+        }
     }
 
-    static String pretty(String key) {
-        return switch (key) {
-            case "continentalness" -> Strings.text("worldgen.noise-layers-menu.name.continentalness");
-            case "erosion" -> Strings.text("worldgen.noise-layers-menu.name.erosion");
-            case "weirdness" -> Strings.text("worldgen.noise-layers-menu.name.weirdness");
-            case "temperature" -> Strings.text("worldgen.noise-layers-menu.name.temperature");
-            case "humidity" -> Strings.text("worldgen.noise-layers-menu.name.humidity");
-            case "detail" -> Strings.text("worldgen.noise-layers-menu.name.detail");
-            default -> key;
-        };
-    }
-
-    static List<String> keys() {
-        return List.of(KEYS);
+    public NoiseLayersMenu(GeneratorStore store, WorldStore worlds, String genId) {
+        super(Strings.text("worldgen.noise-layers-menu.title"), store, worlds, genId);
+        for (Channel channel : Channel.values()) {
+            NoiseLayer layer = channel.layer.apply(gen.noise);
+            tile(channel.slot, Material.NOTE_BLOCK, channel.color, channel.label(),
+                    List.of(Style.LORE + Strings.text("worldgen.noise-layers-menu.octaves", "count", layer.octaves),
+                            Style.LORE + Strings.text("worldgen.noise-layers-menu.amplitude", "value", layer.amplitude)),
+                    Strings.text("worldgen.noise-layers-menu.edit"),
+                    p -> { Sounds.click(p); new NoiseLayerMenu(store, worlds, genId, channel).open(p); });
+        }
+        nav(Strings.text("worldgen.noise-layers-menu.back"), Strings.text("worldgen.noise-layers-menu.close"),
+                p -> new GeneratorMenu(store, worlds, genId).open(p));
     }
 
     @Override
-    protected MenuGate gate() {
-        return MenuGate.custom("worldgen authoring is staff only, matching /worlds and /generators", AdminMode::isActive);
+    protected void reopen(Player player) {
+        new NoiseLayersMenu(store, worlds, genId).open(player);
     }
 }

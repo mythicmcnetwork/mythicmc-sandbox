@@ -13,13 +13,16 @@ import net.minestom.server.event.player.PlayerCommandEvent;
 /**
  * Real registered commands always win, so a house can only bind a command the server doesn't own. A
  * matched custom command cancels the event to suppress "unknown command". The full command text rides the
- * context under "command".
+ * context under "command". Custom commands are house-scoped.
  */
 public final class CommandBehaviourRuntime {
 
     private static Engine engine;
     private static HouseManager houses;
     private static CommandBehaviourStore store;
+
+    private CommandBehaviourRuntime() {
+    }
 
     public static void init(Engine engine, HouseManager houses, CommandBehaviourStore store) {
         CommandBehaviourRuntime.engine = engine;
@@ -29,44 +32,21 @@ public final class CommandBehaviourRuntime {
 
     public static void register() {
         MinecraftServer.getGlobalEventHandler().addListener(PlayerCommandEvent.class, event -> {
-            if (engine == null || houses == null || store == null) {
-                return;
-            }
             Player player = event.getPlayer();
             String raw = event.getCommand().trim();
-            if (raw.isEmpty()) {
-                return;
-            }
-            String word = raw.split("\\s+", 2)[0].toLowerCase();
-            if (MinecraftServer.getCommandManager().commandExists(word)) {
-                return;
-            }
-            House house = houses.byInstance(player.getInstance());
-            if (house == null) {
-                return; // outside a house (a shared world) - custom commands are house-scoped
-            }
-            Behaviour behaviour = store.get(house, word);
-            if (behaviour == null) {
-                return;
-            }
-            // No real command behind it: cancel to suppress "unknown command".
-            event.setCancelled(true);
-            ActionContext ctx = engine.context(player, player.getInstance()).withData("command", raw);
-            if (engine.testAll(behaviour.conditions, ctx, behaviour.match)) {
-                engine.run(behaviour.onPass, ctx);
-            } else {
-                engine.run(behaviour.onFail, ctx);
+            Behaviour behaviour = engine == null || houses == null || raw.isEmpty()
+                    || MinecraftServer.getCommandManager().commandExists(word(raw))
+                    ? null : bound(houses.byInstance(player.getInstance()), raw);
+            if (behaviour != null) {
+                event.setCancelled(true);
+                engine.fire(behaviour, engine.context(player, player.getInstance()).withData("command", raw));
             }
         });
     }
 
     /** Runs inside an existing fire, sharing its budget. False when the house binds no such command. */
     public static boolean runInside(ActionContext ctx, String raw) {
-        House house = ctx.house();
-        if (engine == null || store == null || house == null || raw.isEmpty()) {
-            return false;
-        }
-        Behaviour behaviour = store.get(house, raw.split("\\s+", 2)[0].toLowerCase());
+        Behaviour behaviour = engine == null || raw.isEmpty() ? null : bound(ctx.house(), raw);
         if (behaviour == null) {
             return false;
         }
@@ -76,6 +56,11 @@ public final class CommandBehaviourRuntime {
         return true;
     }
 
-    private CommandBehaviourRuntime() {
+    private static Behaviour bound(House house, String raw) {
+        return store == null || house == null ? null : store.get(house, word(raw));
+    }
+
+    private static String word(String raw) {
+        return raw.split("\\s+", 2)[0].toLowerCase();
     }
 }

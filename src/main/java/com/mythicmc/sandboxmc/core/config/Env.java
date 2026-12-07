@@ -32,20 +32,6 @@ public final class Env {
     private Env() {
     }
 
-    /**
-     * Name a setting for this process when the environment has not, so code can supply a default
-     * without it becoming a constant somewhere else.
-     *
-     * <p>The lowest priority there is: a real environment variable, a {@code -D} property and a
-     * dotenv line all still win, because this writes into the same map a dotenv file fills and only
-     * where nothing has answered yet. Call before anything reads the key.</p>
-     */
-    public static void defaultTo(String key, String value) {
-        if (get(key, null) == null) {
-            DOTENV.put(key, value);
-        }
-    }
-
     /** The raw value for {@code key}, or {@code fallback} when nothing set it to anything non-blank. */
     public static String get(String key, String fallback) {
         String value = System.getProperty(key);

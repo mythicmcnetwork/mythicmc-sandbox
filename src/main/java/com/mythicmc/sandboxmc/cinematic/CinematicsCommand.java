@@ -38,7 +38,7 @@ public final class CinematicsCommand extends Command implements Gated {
                 Sounds.fail(player);
                 return;
             }
-            new CinematicsMenu(store, house, 0).open(player);
+            new CinematicsMenu(store, house, null).open(player);
         });
     }
 

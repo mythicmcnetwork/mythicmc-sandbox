@@ -1,5 +1,6 @@
 package com.mythicmc.sandboxmc.worldgen;
 
+import com.mythicmc.sandboxmc.region.ActionButton;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.builtin.GoBackButton;
@@ -34,7 +35,7 @@ public final class WorldCreateMenu extends ChestMenu {
         this.worlds = worlds;
         this.parent = parent;
         this.list = new MenuList<GeneratorDef>(this, ChestLayouts.INSIDE,
-                gen -> new WorldButton(() -> renderGenerator(gen), (p, click) -> onGeneratorClick(p, gen)))
+                gen -> new ActionButton(() -> renderGenerator(gen), (p, click) -> onGeneratorClick(p, gen)))
                 .withSearch(gen -> gen.name);
         setTitleFunction(p -> list.titleWithPages(MiniText.mm(Strings.text(p, "worldgen.world-create-menu.title"))));
     }

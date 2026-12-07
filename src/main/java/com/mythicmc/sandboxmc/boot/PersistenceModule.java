@@ -63,7 +63,7 @@ final class PersistenceModule {
                 new FlushStep("decorations", ctx.decorations::saveAll),
                 new FlushStep("worlds", ctx.worlds::saveAll),
                 new FlushStep("generators", ctx.generators::saveAll),
-                new FlushStep("stars", () -> { if (ctx.starStore != null) ctx.starStore.save(); }),
+                new FlushStep("stars", ctx.starStore::save),
                 new FlushStep("mail", ctx.mail::flush));
 
         HouseManager houses = ctx.houses;
@@ -109,29 +109,29 @@ final class PersistenceModule {
             }
             House house = houses.byInstance(instance);
             if (house != null) {
-                runQuietly("save emptied house", () -> backups.onEmptied(house, house.autosave()));
+                Saves.step("save emptied house", () -> backups.onEmptied(house, house.autosave()));
             }
         });
 
         MinecraftServer.getSchedulerManager().buildShutdownTask(() -> {
-            runQuietly("drain autosave writes", AtomicWrite::drain);
+            Saves.step("drain autosave writes", AtomicWrite::drain);
             // Stop the trail scheduler first so no emit pass touches an instance mid-save.
-            runQuietly("stop particles", ParticleManager::stop);
+            Saves.step("stop particles", ParticleManager::stop);
             // End cinematics BEFORE profiles are written: a cinematic holds the player in spectator at
             // the camera.
-            runQuietly("end cinematics", CinematicPlayback::stopAll);
+            Saves.step("end cinematics", CinematicPlayback::stopAll);
             // disconnect won't fire on a hard stop.
-            runQuietly("save online profiles",
+            Saves.step("save online profiles",
                     () -> profiles.saveAllOnline(MinecraftServer.getConnectionManager().getOnlinePlayers()));
-            runQuietly("record player positions", () -> recordPositions(houses));
+            Saves.step("record player positions", () -> recordPositions(houses));
             // Blocks on each house's chunk write: the process is exiting.
-            runQuietly("save houses", houses::saveAll);
+            Saves.step("save houses", houses::saveAll);
             // Inline: queued work on a daemon thread is dropped as the JVM exits.
-            runQuietly("backup houses", backups::onShutdown);
+            Saves.step("backup houses", backups::onShutdown);
             for (FlushStep step : flushSteps) {
-                runQuietly("save " + step.name(), step.flush());
+                Saves.step("save " + step.name(), step.flush());
             }
-            runQuietly("shutdown audit log", Audit::shutdown);
+            Saves.step("shutdown audit log", Audit::shutdown);
         });
     }
 
@@ -145,10 +145,10 @@ final class PersistenceModule {
         }
         long startNanos = System.nanoTime();
         var stores = AtomicWrite.async(() -> {
-            runQuietly("autosave online profiles",
+            Saves.step("autosave online profiles",
                     () -> profiles.saveAllOnline(MinecraftServer.getConnectionManager().getOnlinePlayers()));
             for (FlushStep step : steps) {
-                runQuietly("autosave " + step.name(), step.flush());
+                Saves.step("autosave " + step.name(), step.flush());
             }
         });
         // Replaces plain autosaveAll so a plot is never saved twice per pass.
@@ -170,9 +170,5 @@ final class PersistenceModule {
                 house.recordLeaving(player);
             }
         }
-    }
-
-    private static void runQuietly(String what, Runnable step) {
-        Saves.step(what, step);
     }
 }

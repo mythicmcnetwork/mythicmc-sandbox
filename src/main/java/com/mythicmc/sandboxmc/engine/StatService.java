@@ -20,10 +20,6 @@ public interface StatService {
 
     void setGlobal(House house, String key, double value);
 
-    void add(UUID player, House house, String key, double delta);
-
-    void addGlobal(House house, String key, double delta);
-
     // Scope-aware: in a house these read that house's stats, in a shared world the world's own scope.
 
     void setStat(ActionContext ctx, String key, double value);
@@ -44,8 +40,6 @@ public interface StatService {
 
     List<Map.Entry<UUID, Double>> topPlayers(House house, String key, int n);
 
-    Map<UUID, Double> leaderboard(House house, String key);
-
     void deleteKey(House house, String key);
 
     void ensureRegistered(String key);
@@ -56,8 +50,6 @@ public interface StatService {
             @Override public double getGlobal(House house, String key, double def) { return def; }
             @Override public void set(UUID player, House house, String key, double value) { }
             @Override public void setGlobal(House house, String key, double value) { }
-            @Override public void add(UUID player, House house, String key, double delta) { }
-            @Override public void addGlobal(House house, String key, double delta) { }
             @Override public void setStat(ActionContext ctx, String key, double value) { }
             @Override public void addStat(ActionContext ctx, String key, double delta) { }
             @Override public double getStat(ActionContext ctx, String key, double def) { return def; }
@@ -67,7 +59,6 @@ public interface StatService {
             @Override public String resolve(ActionContext ctx, String text) { return text; }
             @Override public Set<String> keys(House house) { return Set.of(); }
             @Override public List<Map.Entry<UUID, Double>> topPlayers(House house, String key, int n) { return List.of(); }
-            @Override public Map<UUID, Double> leaderboard(House house, String key) { return Map.of(); }
             @Override public void deleteKey(House house, String key) { }
             @Override public void ensureRegistered(String key) { }
         };

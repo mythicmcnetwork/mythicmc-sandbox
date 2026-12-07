@@ -5,7 +5,6 @@ import com.mythicmc.sandboxmc.core.gui.ChestSize;
 import com.mythicmc.sandboxmc.core.gui.builtin.StaticButton;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.house.HouseVisits;
 import com.mythicmc.sandboxmc.house.HouseManager;
 import com.mythicmc.sandboxmc.house.HouseSummary;
@@ -57,32 +56,22 @@ public final class HousesMenu extends ChestMenu {
         if (summaries.isEmpty()) {
             Lore emptyLore = new Lore();
             Strings.lines("menu.houses-menu.empty.lore", "name", targetName).forEach(emptyLore::add);
-            reg(CENTER, new StaticButton(MenuStack.of(Material.BARRIER,
-                    MiniText.mm(Strings.text("menu.houses-menu.empty.name")),
-                    emptyLore)));
+            reg(CENTER, new StaticButton(MenuBar.tile(Material.BARRIER, Strings.text("menu.houses-menu.empty.name"), emptyLore)));
         } else {
             for (HouseSummary summary : summaries) {
-                reg(FIRST_SLOT + summary.slot(), new HouseTileButton(
+                reg(FIRST_SLOT + summary.slot(), TileButton.any(
                         tile(summary, enterableSlots.contains(summary.slot())),
                         p -> visit(p, summary)));
             }
         }
 
-        reg(size.bottomCenter(), new HouseTileButton(
-                MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("menu.houses-menu.close")),
-                        new Lore()),
-                Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.tile(Material.BARRIER, Strings.text("menu.houses-menu.close"),
+                new Lore()), Player::closeInventory));
     }
 
     private static ItemStack tile(HouseSummary summary, boolean visitable) {
-        Lore lore = new Lore()
-                .add(Strings.text("menu.houses-menu.tile.slot", "slot", summary.slot()))
-                .addEmpty();
-        if (visitable) {
-            lore.add(Strings.text("menu.houses-menu.tile.visit-cta"));
-        } else {
-            lore.add(Strings.text("menu.houses-menu.tile.blocked"));
-        }
+        Lore lore = MenuBar.lines(Strings.text("menu.houses-menu.tile.slot", "slot", summary.slot()), "",
+                Strings.text(visitable ? "menu.houses-menu.tile.visit-cta" : "menu.houses-menu.tile.blocked"));
         return MenuStack.of(summary.icon()).hideFlags()
                 .name(Text.color("#A9E8FF" + summary.name()))
                 .lore(lore)
@@ -100,8 +89,7 @@ public final class HousesMenu extends ChestMenu {
             return;
         }
         HouseVisits.prepare(player, houses, targetUuid, summary.slot(), house -> {
-            if (!houses.canEnter(targetUuid, summary.slot(), player.getUuid(),
-                    this.adminBypass || AdminMode.isActive(player))) {
+            if (!houses.canEnter(targetUuid, summary.slot(), player.getUuid(), this.adminBypass || AdminMode.isActive(player))) {
                 Msg.cant(player, Strings.text("menu.houses-menu.visit.not-public"));
                 return;
             }

@@ -13,6 +13,7 @@ import com.mythicmc.sandboxmc.audit.AuditAction;
 import com.mythicmc.sandboxmc.build.support.BlockFmt;
 import com.mythicmc.sandboxmc.audit.AuditLog;
 import com.mythicmc.sandboxmc.chat.ChatInput;
+import com.mythicmc.sandboxmc.engine.editor.PickerMenu;
 import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.house.HouseManager;
 import com.mythicmc.sandboxmc.house.HouseSettings;
@@ -32,6 +33,7 @@ import net.minestom.server.timer.TaskSchedule;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -41,12 +43,6 @@ import java.util.UUID;
 public final class SandboxManageMenu extends ChestMenu {
 
     private static final long EVACUATE_MILLIS = 10_000;
-    // Top centre: which sandbox this is, so people do not rename the wrong plot.
-    private static final int SLOT_HEADER   = 4;
-    private static final int SLOT_RENAME   = 10;
-    private static final int SLOT_ICON     = 12;
-    private static final int SLOT_CATEGORY = 14;
-    private static final int SLOT_PUBLISH  = 16;
 
     /**
      * Not {@code Capability.OPEN_MENU}: that asks about the sandbox you stand in, and this menu is about the ones you
@@ -62,7 +58,7 @@ public final class SandboxManageMenu extends ChestMenu {
     private final int slot;
 
     public SandboxManageMenu(UUID owner, int slot) {
-        super(Strings.text("menu.sandbox-manage-menu.title"), ChestSize.FOUR);
+        super(t("title"), ChestSize.FOUR);
         this.owner = owner;
         this.slot = slot;
     }
@@ -75,7 +71,7 @@ public final class SandboxManageMenu extends ChestMenu {
     public void open(Player player) {
         if (!player.getUuid().equals(owner)) {
             Sounds.fail(player);
-            Msg.cant(player, Strings.text("menu.sandbox-manage-menu.not-owner"));
+            Msg.cant(player, t("not-owner"));
             return;
         }
         display(player);
@@ -84,92 +80,48 @@ public final class SandboxManageMenu extends ChestMenu {
     @Override
     protected void registerButtons() {
         HouseSettings settings = settings();
+        String slotLabel = t("slot-label", "slot", slot);
         if (settings == null) {
-            reg(size.middleCenter(), new StaticButton(MenuStack.of(Material.BARRIER,
-                    MiniText.mm(Strings.text("menu.sandbox-manage-menu.gone.name")),
-                    new Lore()
-                            .add(Strings.text("menu.sandbox-manage-menu.gone.description"))
-                            .addEmpty()
-                            .add(Strings.text("menu.sandbox-manage-menu.slot-label", "slot", slot)))));
-            registerFooter();
-            return;
+            reg(size.middleCenter(), new StaticButton(MenuBar.tile(Material.BARRIER, t("gone.name"),
+                    MenuBar.lines(t("gone.description"), "", slotLabel))));
+        } else {
+            SandboxCategory category = settings.category();
+            // Top centre: which sandbox this is, so people do not rename the wrong plot.
+            reg(4, new StaticButton(MenuStack.of(settings.icon()).hideFlags()
+                    .name(Text.color("#A9E8FF" + settings.name()))
+                    .lore(MenuBar.lines(slotLabel, "", t("header.managing")))
+                    .build()));
+            reg(10, TileButton.any(MenuBar.tile(Material.NAME_TAG, t("rename.name"),
+                    MenuBar.lines(t("rename.description-line1"), t("rename.description-line2"), "")
+                            .add(Text.color(t("rename.current", "name", settings.name())))
+                            .addEmpty().add(t("rename.cta"))), this::promptRename));
+            reg(12, TileButton.any(MenuBar.tile(settings.icon(), t("icon.name"),
+                    MenuBar.lines(t("icon.description-line1"), t("icon.description-line2"), "",
+                            t("icon.current", "name", BlockFmt.getName(settings.icon())), "", t("click-to-choose"))),
+                    p -> new HouseIconMenu(owner, slot, 0, "").open(p)));
+            reg(14, TileButton.any(MenuBar.tile(category.icon(), t("category.name", "color", category.color()),
+                    MenuBar.lines(t("category.description-line1"), t("category.description-line2"), "",
+                            t("category.current", "color", category.color(), "symbol", category.symbol(),
+                                    "display", category.display()), "", t("click-to-choose"))),
+                    this::chooseCategory));
+            reg(16, TileButton.any(MenuBar.tile(publishIcon(settings.publish()),
+                    t("publish.name", "color", publishColor(settings.publish())), publishLore(settings)),
+                    this::submitForReview));
         }
-
-        reg(SLOT_HEADER, new StaticButton(MenuStack.of(settings.icon()).hideFlags()
-                .name(Text.color("#A9E8FF" + settings.name()))
-                .lore(new Lore()
-                        .add(Strings.text("menu.sandbox-manage-menu.slot-label", "slot", slot))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.header.managing")))
-                .build()));
-
-        reg(SLOT_RENAME, new HouseTileButton(MenuStack.of(Material.NAME_TAG,
-                MiniText.mm(Strings.text("menu.sandbox-manage-menu.rename.name")),
-                new Lore()
-                        .add(Strings.text("menu.sandbox-manage-menu.rename.description-line1"))
-                        .add(Strings.text("menu.sandbox-manage-menu.rename.description-line2"))
-                        .addEmpty()
-                        .add(Text.color(Strings.text("menu.sandbox-manage-menu.rename.current", "name", settings.name())))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.rename.cta"))),
-                this::promptRename));
-
-        reg(SLOT_ICON, new HouseTileButton(MenuStack.of(settings.icon(),
-                MiniText.mm(Strings.text("menu.sandbox-manage-menu.icon.name")),
-                new Lore()
-                        .add(Strings.text("menu.sandbox-manage-menu.icon.description-line1"))
-                        .add(Strings.text("menu.sandbox-manage-menu.icon.description-line2"))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.icon.current", "name", BlockFmt.getName(settings.icon())))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.click-to-choose"))),
-                p -> new HouseIconMenu(owner, slot, 0, "").open(p)));
-
-        reg(SLOT_CATEGORY, new HouseTileButton(MenuStack.of(settings.category().icon(),
-                MiniText.mm(Strings.text("menu.sandbox-manage-menu.category.name", "color", settings.category().color())),
-                new Lore()
-                        .add(Strings.text("menu.sandbox-manage-menu.category.description-line1"))
-                        .add(Strings.text("menu.sandbox-manage-menu.category.description-line2"))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.category.current",
-                                "color", settings.category().color(),
-                                "symbol", settings.category().symbol(),
-                                "display", settings.category().display()))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.click-to-choose"))),
-                this::chooseCategory));
-
-        reg(SLOT_PUBLISH, new HouseTileButton(MenuStack.of(publishIcon(settings.publish()),
-                MiniText.mm(Strings.text("menu.sandbox-manage-menu.publish.name", "color", publishColor(settings.publish()))),
-                publishLore(settings)),
-                this::submitForReview));
-
-        registerFooter();
+        reg(size.bottomCenter() - 1, TileButton.any(MenuBar.arrow(t("footer.back-name")), MySandboxesMenu::openFor));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
+        // The staff archive is a safety net, not an offer to the player: tell them the delete is final.
+        reg(size.bottomCenter() + 1, TileButton.any(MenuBar.tile(Material.TNT, t("footer.delete-name"),
+                MenuBar.lines(t("footer.delete-description-line1"), t("footer.delete-description-line2"), "",
+                        t("cannot-be-undone"), "", t("footer.delete-cta"))), this::confirmDelete));
     }
 
-    private void registerFooter() {
-        reg(size.bottomCenter() - 1, new HouseTileButton(
-                MenuStack.of(Material.ARROW,
-                        MiniText.mm(Strings.text("menu.sandbox-manage-menu.footer.back-name")), new Lore()),
-                MySandboxesMenu::openFor));
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
-
-        // The staff archive is a safety net, not an offer to the player: tell them the delete is final.
-        reg(size.bottomCenter() + 1, new HouseTileButton(MenuStack.of(Material.TNT,
-                MiniText.mm(Strings.text("menu.sandbox-manage-menu.footer.delete-name")),
-                new Lore()
-                        .add(Strings.text("menu.sandbox-manage-menu.footer.delete-description-line1"))
-                        .add(Strings.text("menu.sandbox-manage-menu.footer.delete-description-line2"))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.cannot-be-undone"))
-                        .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.footer.delete-cta"))),
-                this::confirmDelete));
+    private static String t(String key, Object... fills) {
+        return Strings.text("menu.sandbox-manage-menu." + key, fills);
     }
 
     private HouseSettings settings() {
-        HouseManager houses = SandboxServices.houses();
-        return houses == null ? null : houses.settingsOf(owner, slot);
+        return SandboxServices.houses().settingsOf(owner, slot);
     }
 
     private void promptRename(Player player) {
@@ -179,7 +131,7 @@ public final class SandboxManageMenu extends ChestMenu {
             return;
         }
         // Chat input, not a sign: echoes the current name, no client cap, colours free.
-        ChatInput.open(player, Strings.text("menu.sandbox-manage-menu.rename.prompt",
+        ChatInput.open(player, t("rename.prompt",
                 "max", HouseSettings.MAX_NAME_LENGTH), settings.name(), text -> {
             // null = they typed "cancel"; reopen unchanged.
             if (text != null) {
@@ -189,14 +141,14 @@ public final class SandboxManageMenu extends ChestMenu {
                     return;
                 }
                 if (Text.visibleLength(text) > HouseSettings.MAX_NAME_LENGTH) {
-                    Msg.cant(player, Strings.text("menu.sandbox-manage-menu.rename.too-long",
+                    Msg.cant(player, t("rename.too-long",
                             "max", HouseSettings.MAX_NAME_LENGTH));
                 } else {
                     String was = live.name();
                     live.setName(text);
                     live.save();
                     audit(player, AuditAction.SETTING_RENAME, text,
-                            Strings.text("menu.sandbox-manage-menu.rename.audit-was", "was", was));
+                            t("rename.audit-was", "was", was));
                     SandboxServices.houses().invalidateBrowseCache();
                     Msg.changed(player, Msg.SUCCESS, FEEDBACK_SUBJECT, "menu.sandbox-manage-menu.feedback.renamed",
                             "slot", slot, "name", chatName(text));
@@ -219,11 +171,11 @@ public final class SandboxManageMenu extends ChestMenu {
         }
         PublishState state = settings.publish();
         if (!state.canSubmit()) {
-            Msg.cant(player, Strings.text("menu.sandbox-manage-menu.submit.already-pending"));
+            Msg.cant(player, t("submit.already-pending"));
             return;
         }
         if (state == PublishState.PUBLISHED) {
-            Msg.cant(player, Strings.text("menu.sandbox-manage-menu.submit.already-public"));
+            Msg.cant(player, t("submit.already-public"));
             return;
         }
         settings.setPublish(PublishState.PENDING);
@@ -231,8 +183,8 @@ public final class SandboxManageMenu extends ChestMenu {
         settings.setReviewNote("");
         settings.setSubmittedAt(System.currentTimeMillis());
         settings.save();
-        audit(player, AuditAction.SETTING_PUBLISH, Strings.text("menu.sandbox-manage-menu.submit.audit-target"),
-                Strings.text("menu.sandbox-manage-menu.submit.audit-detail"));
+        audit(player, AuditAction.SETTING_PUBLISH, t("submit.audit-target"),
+                t("submit.audit-detail"));
         Msg.changed(player, Msg.SUCCESS, FEEDBACK_SUBJECT, "menu.sandbox-manage-menu.feedback.submitted",
                 "slot", slot, "name", chatName(settings.name()));
         reopen(player);
@@ -244,20 +196,20 @@ public final class SandboxManageMenu extends ChestMenu {
             reopen(player);
             return;
         }
-        new com.mythicmc.sandboxmc.engine.editor.PickerMenu<SandboxCategory>(
-                Strings.text("menu.sandbox-manage-menu.category-picker.title"),
+        new PickerMenu<SandboxCategory>(
+                t("category-picker.title"),
                 Arrays.asList(SandboxCategory.values()), 0,
                 category -> "<" + category.color() + ">" + category.symbol() + " " + category.display(),
                 SandboxCategory::icon,
-                Strings.text("menu.sandbox-manage-menu.category-picker.action"),
-                Strings.text("menu.sandbox-manage-menu.category-picker.back"),
+                t("category-picker.action"),
+                t("category-picker.back"),
                 (picker, category) -> {
                     HouseSettings live = settings();
                     if (live != null) {
                         live.setCategory(category);
                         live.save();
                         audit(picker, AuditAction.SETTING_CATEGORY, category.display(),
-                                Strings.text("menu.sandbox-manage-menu.category-picker.audit-detail"));
+                                t("category-picker.audit-detail"));
                         // A category change moves the sandbox between browser rows, so drop the cached scan.
                         SandboxServices.houses().invalidateBrowseCache();
                         Msg.changed(picker, Msg.SUCCESS, FEEDBACK_SUBJECT, "menu.sandbox-manage-menu.feedback.category",
@@ -281,27 +233,26 @@ public final class SandboxManageMenu extends ChestMenu {
             reopen(player);
             return;
         }
-        HouseManager houses = SandboxServices.houses();
-        House standingIn = houses == null ? null : houses.byInstance(player.getInstance());
+        House standingIn = SandboxServices.houses().byInstance(player.getInstance());
         if (standingIn != null && standingIn.owner().equals(owner) && standingIn.slot() == slot) {
             Sounds.fail(player);
-            Msg.cant(player, Strings.text("menu.sandbox-manage-menu.delete.standing-in"));
+            Msg.cant(player, t("delete.standing-in"));
             return;
         }
         Sounds.click(player);
         // Slot number in the name, not the sandbox's own: its owner colours would repaint the rest of the line.
-        new ConfirmMenu(Strings.text("menu.sandbox-manage-menu.delete.menu-title"), settings.icon(),
-                Strings.text("menu.sandbox-manage-menu.delete.confirm-name", "slot", slot),
+        new ConfirmMenu(t("delete.menu-title"), settings.icon(),
+                t("delete.confirm-name", "slot", slot),
                 new Lore()
-                        .add(Text.color(Strings.text("menu.sandbox-manage-menu.delete.confirm-deleting",
+                        .add(Text.color(t("delete.confirm-deleting",
                                 "name", settings.name())))
                         .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.cannot-be-undone"))
-                        .add(Strings.text("menu.sandbox-manage-menu.delete.confirm-line1"))
-                        .add(Strings.text("menu.sandbox-manage-menu.delete.confirm-line2"))
-                        .add(Strings.text("menu.sandbox-manage-menu.delete.confirm-line3"))
+                        .add(t("cannot-be-undone"))
+                        .add(t("delete.confirm-line1"))
+                        .add(t("delete.confirm-line2"))
+                        .add(t("delete.confirm-line3"))
                         .addEmpty()
-                        .add(Strings.text("menu.sandbox-manage-menu.delete.confirm-line4")),
+                        .add(t("delete.confirm-line4")),
                 this::doDelete, this::reopen)
                 .withGate(OWN_SANDBOXES)
                 .open(player);
@@ -310,27 +261,27 @@ public final class SandboxManageMenu extends ChestMenu {
     private void doDelete(Player player) {
         HouseManager houses = SandboxServices.houses();
         HouseSettings settings = settings();
-        if (houses == null || settings == null) {
+        if (settings == null) {
             reopen(player);
             return;
         }
         String name = settings.name();
         // Logged before the delete: afterwards the sandbox has no name left to write.
         audit(player, AuditAction.SANDBOX_DELETED, name,
-                Strings.text("menu.sandbox-manage-menu.delete.audit-detail", "slot", slot));
+                t("delete.audit-detail", "slot", slot));
         player.closeInventory();
         // Appended as a component, never concatenated into the MiniMessage string: a player-authored name could contain
         // <click:...>. Text.color resolves legacy &-codes only.
-        player.sendMessage(Msg.plain(Msg.INFO, Strings.text("menu.sandbox-manage-menu.delete.deleting-prefix"))
+        player.sendMessage(Msg.plain(Msg.INFO, t("delete.deleting-prefix"))
                 .append(Text.color(name))
-                .append(MiniText.mm(Strings.text("menu.sandbox-manage-menu.delete.deleting-suffix"))));
+                .append(MiniText.mm(t("delete.deleting-suffix"))));
         Runnable delete = () -> houses.delete(owner, slot, ok -> {
             if (!player.isOnline()) {
                 return;
             }
             if (!ok) {
                 Sounds.fail(player);
-                Msg.fail(player, Strings.text("menu.sandbox-manage-menu.delete.failed"));
+                Msg.fail(player, t("delete.failed"));
                 return;
             }
             // Otherwise next login spawns them into the deleted slot, quietly creating a blank sandbox.
@@ -426,48 +377,26 @@ public final class SandboxManageMenu extends ChestMenu {
     }
 
     static String publishLabel(PublishState state) {
-        return switch (state) {
-            case UNPUBLISHED -> Strings.text("menu.sandbox-manage-menu.publish-label.unpublished");
-            case PENDING -> Strings.text("menu.sandbox-manage-menu.publish-label.pending");
-            case PUBLISHED -> Strings.text("menu.sandbox-manage-menu.publish-label.published");
-            case REJECTED -> Strings.text("menu.sandbox-manage-menu.publish-label.rejected");
-        };
+        return t("publish-label." + state.name().toLowerCase(Locale.ROOT));
     }
 
     private static Lore publishLore(HouseSettings settings) {
-        Lore lore = new Lore();
-        lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.intro-line1"));
-        lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.intro-line2"));
-        lore.addEmpty();
-        switch (settings.publish()) {
-            case UNPUBLISHED -> {
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.unpublished-line1"));
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.unpublished-line2"));
-                lore.addEmpty();
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.unpublished-cta"));
-            }
-            case PENDING -> {
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.pending-description"));
-                lore.addEmpty();
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.pending-done"));
-            }
-            case PUBLISHED -> {
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.published-line1"));
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.published-line2"));
-                lore.addEmpty();
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.published-done"));
-            }
+        Lore lore = MenuBar.lines(t("publish-lore.intro-line1"), t("publish-lore.intro-line2"), "");
+        return switch (settings.publish()) {
+            case UNPUBLISHED -> lore.add(MenuBar.lines(t("publish-lore.unpublished-line1"),
+                    t("publish-lore.unpublished-line2"), "", t("publish-lore.unpublished-cta")));
+            case PENDING -> lore.add(MenuBar.lines(t("publish-lore.pending-description"), "",
+                    t("publish-lore.pending-done")));
+            case PUBLISHED -> lore.add(MenuBar.lines(t("publish-lore.published-line1"),
+                    t("publish-lore.published-line2"), "", t("publish-lore.published-done")));
             case REJECTED -> {
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.rejected-description"));
+                lore.add(t("publish-lore.rejected-description"));
                 if (!settings.reviewNote().isEmpty()) {
-                    lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.rejected-reason",
-                            "reason", settings.reviewNote()));
+                    lore.add(t("publish-lore.rejected-reason", "reason", settings.reviewNote()));
                 }
-                lore.addEmpty();
-                lore.add(Strings.text("menu.sandbox-manage-menu.publish-lore.rejected-cta"));
+                yield lore.addEmpty().add(t("publish-lore.rejected-cta"));
             }
-        }
-        return lore;
+        };
     }
 
     @Override

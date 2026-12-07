@@ -15,10 +15,6 @@ public final class Presets {
     private final HousePresetStore houseStore;
     private final PlayerPresetStore playerStore;
 
-    public PlayerPresetStore playerStore() {
-        return playerStore;
-    }
-
     public Presets(HousePresetStore houseStore, PlayerPresetStore playerStore) {
         this.houseStore = houseStore;
         this.playerStore = playerStore;

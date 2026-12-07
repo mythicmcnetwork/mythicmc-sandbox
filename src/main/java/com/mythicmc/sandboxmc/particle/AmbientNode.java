@@ -18,10 +18,6 @@ public final class AmbientNode {
     public AmbientNode() {
     }
 
-    public AmbientNode(ParticleSpec spec, double x, double y, double z) {
-        this(spec, x, y, z, 0);
-    }
-
     public AmbientNode(ParticleSpec spec, double x, double y, double z, int intervalSeconds) {
         this.spec = spec;
         this.x = x;

@@ -5,7 +5,6 @@ import com.mythicmc.sandboxmc.core.text.CoreStrings;
 
 import com.mythicmc.sandboxmc.core.gui.ChestButton;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
-import com.mythicmc.sandboxmc.core.gui.builtin.StaticButton;
 import com.mythicmc.sandboxmc.core.gui.layout.ChestLayout;
 import com.mythicmc.sandboxmc.core.gui.listing.cycle.CycleButton;
 import com.mythicmc.sandboxmc.core.gui.listing.filter.MenuFilter;
@@ -23,7 +22,6 @@ import net.minestom.server.item.Material;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -68,11 +66,6 @@ public class MenuList<T> {
 
     public MenuList<T> withSort(String label, Comparator<T> comparator) {
         return withSort(new MenuSort<>(label, comparator));
-    }
-
-    public MenuList<T> withSortButton(Consumer<CycleButton<MenuSort<T>>> modifier) {
-        this.sortButtonModifier = modifier;
-        return this;
     }
 
     public MenuList<T> withSearch(Function<T, String> stringFunction) {

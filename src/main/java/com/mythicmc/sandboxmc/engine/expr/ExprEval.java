@@ -16,17 +16,15 @@ public final class ExprEval {
     }
 
     private static final ConcurrentMap<String, Parser.Node> CACHE = new ConcurrentHashMap<>();
-    private static final Resolver IDENTITY = s -> s;
 
     private ExprEval() {
     }
 
-    public static Value eval(String expr, Resolver resolver) {
+    private static Value eval(String expr, Resolver resolver) {
         if (expr == null || expr.isBlank()) {
             return Value.of(0.0);
         }
-        Parser.Node node = CACHE.computeIfAbsent(expr, e -> new Parser(new Lexer(e).tokenize()).parse());
-        return node.eval(resolver == null ? IDENTITY : resolver);
+        return CACHE.computeIfAbsent(expr, e -> new Parser(e).parse()).eval(resolver);
     }
 
     public static double number(String expr, Resolver resolver) {
@@ -43,7 +41,7 @@ public final class ExprEval {
 
     public static boolean valid(String expr) {
         try {
-            eval(expr, IDENTITY);
+            eval(expr, s -> s);
             return true;
         } catch (ExprException e) {
             return false;

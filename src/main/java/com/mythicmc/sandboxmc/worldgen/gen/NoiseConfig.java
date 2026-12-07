@@ -15,37 +15,11 @@ public final class NoiseConfig {
     public NoiseLayer humidity = new NoiseLayer(1.0 / 768.0, 3, 2.0, 0.5, 1.0, 4);
     public NoiseLayer detail = new NoiseLayer(1.0 / 64.0, 4, 2.0, 0.5, 1.0, 5);
 
-    public NoiseConfig() {
-    }
-
-    /** Must be a deep copy: sharing it would make editing a copy rewrite the default's noise, saved to disk. */
-    public NoiseConfig copy() {
-        NoiseConfig c = new NoiseConfig();
-        c.seaLevel = seaLevel;
-        c.defaultBlock = defaultBlock;
-        c.defaultFluid = defaultFluid;
-        c.continentalness = continentalness.copy();
-        c.erosion = erosion.copy();
-        c.weirdness = weirdness.copy();
-        c.temperature = temperature.copy();
-        c.humidity = humidity.copy();
-        c.detail = detail.copy();
-        return c;
-    }
-
     public Block defaultBlockResolved() {
-        return block(defaultBlock, Block.STONE);
+        return GenContext.block(defaultBlock, Block.STONE);
     }
 
     public Block defaultFluidResolved() {
-        return block(defaultFluid, Block.WATER);
-    }
-
-    private static Block block(String key, Block fallback) {
-        if (key == null) {
-            return fallback;
-        }
-        Block resolved = Block.fromKey(key);
-        return resolved == null ? fallback : resolved;
+        return GenContext.block(defaultFluid, Block.WATER);
     }
 }

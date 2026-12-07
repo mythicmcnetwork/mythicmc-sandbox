@@ -9,17 +9,19 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
 import com.mythicmc.sandboxmc.build.tools.generics.ToolSoundCd;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.disc.commands.DiscItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.disc.menu.DiscToolMenu;
-import com.mythicmc.sandboxmc.build.tools.impl.shape.disc.snipe.DiscSnipe;
+import com.mythicmc.sandboxmc.build.tools.snipe.BoxSnipe;
+import net.minestom.server.item.Material;
+import net.minestom.server.instance.block.Block;
+import net.minestom.server.color.Color;
+import net.minestom.server.collision.BoundingBox;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.disc.work.DiscGenSettings;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.disc.work.DiscWork;
 import com.mythicmc.sandboxmc.build.tools.menus.ItemRef;
@@ -38,21 +40,14 @@ import java.util.List;
 
 import static com.mythicmc.sandboxmc.build.tools.impl.shape.disc.DiscTool.Preferences;
 
-public class DiscTool extends CreativeTool<DiscToolSettings, Preferences> implements SnipeWorkTool<DiscToolSettings> {
+public class DiscTool extends SnipeWorkTool<DiscToolSettings, Preferences> {
     public static final String ICON = "●";
     public static final int DEFAULT_RADIUS = 5;
 
-    private final SnipeWorkHandler<DiscToolSettings, DiscTool> snipeHandler;
     private final ToolSoundCd soundCd = new ToolSoundCd();
 
     public DiscTool() {
-        super(CreativeToolType.DISC, new ToolDataDef<>(DiscToolSettings::new, DiscToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.disc.disc-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.DISC, new ToolDataDef<>(DiscToolSettings::new, DiscToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.disc.disc-tool.job-title"));
     }
 
     @Override
@@ -115,7 +110,12 @@ public class DiscTool extends CreativeTool<DiscToolSettings, Preferences> implem
 
     @Override
     public @Nullable ToolSnipe<DiscToolSettings> createSnipe(BuildPlayer player) {
-        return new DiscSnipe(player, this);
+        return new BoxSnipe<>(player, Material.CYAN_STAINED_GLASS, new Color(0, 200, 200), Block.CYAN_STAINED_GLASS, new Color(84, 224, 224),
+                (target, s) -> {
+                    int radius = (int) s.getRadius();
+                    int side = radius * 2 + 1;
+                    return new BoundingBox(side, 1, side, target.asVec().sub(radius, 0, radius));
+                });
     }
 
     public static class Preferences {

@@ -2,70 +2,37 @@ package com.mythicmc.sandboxmc.gui;
 
 import com.google.gson.reflect.TypeToken;
 import com.mythicmc.sandboxmc.house.House;
-import com.mythicmc.sandboxmc.util.HouseJsonStore;
-import com.mythicmc.sandboxmc.util.HouseDataArchive;
+import com.mythicmc.sandboxmc.util.HouseIdStore;
 
-import java.lang.reflect.Type;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public final class ComponentStore {
-
-    private static final Type MAP_TYPE = new TypeToken<LinkedHashMap<String, GuiComponent>>() {}.getType();
-
-    private final HouseJsonStore<Map<String, GuiComponent>> files;
-
-    public HouseDataArchive.Store archiveStore() {
-        return files;
-    }
+public final class ComponentStore extends HouseIdStore<GuiComponent> {
 
     public ComponentStore(Path root) {
-        this.files = new HouseJsonStore<>(root, "GUI components", MAP_TYPE, LinkedHashMap::new);
+        super(root, "GUI components", new TypeToken<LinkedHashMap<String, GuiComponent>>() {}.getType());
     }
 
     public Map<String, GuiComponent> components(House house) {
-        return files.get(house);
+        return all(house);
     }
 
-    public GuiComponent get(House house, String id) {
-        return components(house).get(id);
-    }
-
+    /** {@code base}, or {@code base_2}, {@code base_3}... whichever is free first. */
     public String uniqueId(House house, String base) {
-        Map<String, GuiComponent> existing = components(house);
-        if (!existing.containsKey(base)) {
-            return base;
+        Map<String, GuiComponent> existing = all(house);
+        String id = base;
+        for (int n = 2; existing.containsKey(id); n++) {
+            id = base + "_" + n;
         }
-        int n = 2;
-        while (existing.containsKey(base + "_" + n)) {
-            n++;
-        }
-        return base + "_" + n;
+        return id;
     }
 
     public void put(House house, GuiComponent component) {
-        components(house).put(component.id, component);
-        save(house);
+        put(house, component.id, component);
     }
 
     public GuiComponent create(House house, String id) {
-        GuiComponent component = new GuiComponent(id);
-        components(house).put(id, component);
-        save(house);
-        return component;
-    }
-
-    public void delete(House house, String id) {
-        components(house).remove(id);
-        save(house);
-    }
-
-    public void save(House house) {
-        files.save(house);
-    }
-
-    public void saveAll() {
-        files.saveAll();
+        return put(house, id, new GuiComponent(id));
     }
 }

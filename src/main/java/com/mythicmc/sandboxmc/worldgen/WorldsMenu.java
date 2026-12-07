@@ -1,5 +1,6 @@
 package com.mythicmc.sandboxmc.worldgen;
 
+import com.mythicmc.sandboxmc.region.ActionButton;
 import com.mythicmc.sandboxmc.core.gui.ButtonClick;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
@@ -36,7 +37,7 @@ public final class WorldsMenu extends ChestMenu {
         this.worlds = worlds;
         this.viewer = viewer;
         this.list = new MenuList<WorldInstance>(this, ChestLayouts.INSIDE,
-                world -> new WorldButton(() -> renderWorld(world), (p, click) -> onWorldClick(p, world, click)))
+                world -> new ActionButton(() -> renderWorld(world), (p, click) -> onWorldClick(p, world, click)))
                 .withSearch(w -> w.name == null ? w.id : w.name);
         setTitleFunction(p -> list.titleWithPages(MiniText.mm(Strings.text(p, "worldgen.worlds-menu.title"))));
     }
@@ -57,7 +58,7 @@ public final class WorldsMenu extends ChestMenu {
     @Override
     protected void registerButtons() {
         list.distribute(worlds.visibleTo(viewer), this::reg);
-        reg(size.bottomCenter() - 2, new WorldButton(this::renderCreate, (p, click) -> openCreate(p)));
+        reg(size.bottomCenter() - 2, new ActionButton(this::renderCreate, (p, click) -> openCreate(p)));
         reg(size.bottomCenter(), new CloseButton());
     }
 

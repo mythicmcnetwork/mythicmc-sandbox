@@ -14,10 +14,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -108,12 +106,18 @@ public final class BlueprintStore {
     }
 
     public synchronized BlueprintMeta get(UUID owner, String id) {
-        for (BlueprintMeta meta : forPlayer(owner.toString())) {
-            if (meta.id().equals(id)) {
-                return meta;
+        List<BlueprintMeta> list = forPlayer(owner.toString());
+        int i = indexOf(list, id);
+        return i < 0 ? null : list.get(i);
+    }
+
+    private static int indexOf(List<BlueprintMeta> list, String id) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).id().equals(id)) {
+                return i;
             }
         }
-        return null;
+        return -1;
     }
 
     public synchronized Clipboard load(UUID owner, String id) {
@@ -150,55 +154,50 @@ public final class BlueprintStore {
 
     public synchronized boolean rename(UUID owner, String id, String newName) {
         List<BlueprintMeta> list = forPlayer(owner.toString());
-        for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).id().equals(id)) {
-                list.set(i, list.get(i).withName(newName));
-                saveIndex(owner.toString());
-                return true;
-            }
+        int i = indexOf(list, id);
+        if (i < 0) {
+            return false;
         }
-        return false;
+        list.set(i, list.get(i).withName(newName));
+        saveIndex(owner.toString());
+        return true;
     }
 
     public synchronized boolean delete(UUID owner, String id) {
         List<BlueprintMeta> list = forPlayer(owner.toString());
-        for (int i = 0; i < list.size(); i++) {
-            BlueprintMeta meta = list.get(i);
-            if (meta.id().equals(id)) {
-                list.remove(i);
-                try {
-                    archive(owner, id, System.currentTimeMillis());
-                } catch (IOException e) {
-                    LOGGER.warn("Failed to delete blueprint file {}/{}: {}", owner, id, e.getMessage());
-                }
-                if (meta.shareCode() != null && codes.remove(meta.shareCode()) != null) {
-                    saveCodes();
-                }
-                saveIndex(owner.toString());
-                return true;
-            }
+        int i = indexOf(list, id);
+        if (i < 0) {
+            return false;
         }
-        return false;
+        BlueprintMeta meta = list.remove(i);
+        try {
+            archive(owner, id, System.currentTimeMillis());
+        } catch (IOException e) {
+            LOGGER.warn("Failed to delete blueprint file {}/{}: {}", owner, id, e.getMessage());
+        }
+        if (meta.shareCode() != null && codes.remove(meta.shareCode()) != null) {
+            saveCodes();
+        }
+        saveIndex(owner.toString());
+        return true;
     }
 
     /** Publishes a share code (idempotent), or null if the player has no such blueprint. */
     public synchronized String share(UUID owner, String id) {
         List<BlueprintMeta> list = forPlayer(owner.toString());
-        for (int i = 0; i < list.size(); i++) {
-            BlueprintMeta meta = list.get(i);
-            if (meta.id().equals(id)) {
-                if (meta.shareCode() != null) {
-                    return meta.shareCode();
-                }
-                String code = freshCode();
-                list.set(i, meta.withShareCode(code));
-                codes.put(code, owner.toString() + ":" + id);
-                saveIndex(owner.toString());
-                saveCodes();
-                return code;
-            }
+        int i = indexOf(list, id);
+        if (i < 0) {
+            return null;
         }
-        return null;
+        if (list.get(i).shareCode() != null) {
+            return list.get(i).shareCode();
+        }
+        String code = freshCode();
+        list.set(i, list.get(i).withShareCode(code));
+        codes.put(code, owner + ":" + id);
+        saveIndex(owner.toString());
+        saveCodes();
+        return code;
     }
 
     /**
@@ -297,7 +296,7 @@ public final class BlueprintStore {
             Map<String, String> loaded = GSON.fromJson(Files.readString(file), CODES_TYPE);
             if (loaded != null) {
                 loaded.forEach((k, v) -> {
-                    if (k != null && v != null) {
+                    if (v != null) {
                         codes.put(k, v);
                     }
                 });
@@ -349,21 +348,10 @@ public final class BlueprintStore {
                 }
                 try (var archived = Files.list(archive)) {
                     for (Path file : (Iterable<Path>) archived::iterator) {
-                        String name = file.getFileName().toString();
-                        int dash = name.lastIndexOf('-');
-                        int dot = name.lastIndexOf('.');
-                        if (dash < 0 || dot <= dash) {
+                        long deletedAt = deletedAt(file.getFileName().toString());
+                        if (deletedAt < 0) {
                             LOGGER.warn("Keeping archived blueprint {}: no delete time in its name", file);
-                            continue;
-                        }
-                        long deletedAt;
-                        try {
-                            deletedAt = Long.parseLong(name.substring(dash + 1, dot));
-                        } catch (NumberFormatException e) {
-                            LOGGER.warn("Keeping archived blueprint {}: no delete time in its name", file);
-                            continue;
-                        }
-                        if (deletedAt < cutoff) {
+                        } else if (deletedAt < cutoff) {
                             Files.deleteIfExists(file);
                             LOGGER.info("Purged archived blueprint {}", file);
                         }
@@ -372,6 +360,17 @@ public final class BlueprintStore {
             }
         } catch (IOException e) {
             LOGGER.error("Failed to purge archived blueprints under {}", root, e);
+        }
+    }
+
+    /** The millis in {@code <id>-<millis>.sbp}, or -1 when the name carries none. */
+    private static long deletedAt(String name) {
+        int dash = name.lastIndexOf('-');
+        int dot = name.lastIndexOf('.');
+        try {
+            return dash < 0 || dot <= dash ? -1 : Long.parseLong(name.substring(dash + 1, dot));
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 
@@ -408,14 +407,10 @@ public final class BlueprintStore {
     }
 
     private static String freshId(List<BlueprintMeta> existing) {
-        Set<String> used = new HashSet<>();
-        for (BlueprintMeta meta : existing) {
-            used.add(meta.id());
-        }
         String id;
         do {
             id = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-        } while (used.contains(id));
+        } while (indexOf(existing, id) >= 0);
         return id;
     }
 

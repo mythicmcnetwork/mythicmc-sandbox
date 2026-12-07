@@ -22,7 +22,6 @@ import java.util.UUID;
 
 public final class WorldDecorationsMenu extends PaginatedMenu<DecorationManifest> {
 
-    private static final int ROWS = 6;
 
     private final WorldStore worlds;
     private final String worldId;
@@ -30,7 +29,7 @@ public final class WorldDecorationsMenu extends PaginatedMenu<DecorationManifest
     private final Player viewer;
 
     public WorldDecorationsMenu(WorldStore worlds, String worldId, Player player, int page) {
-        super(ROWS, Style.TITLE + Style.smallCaps(Strings.text(player, "worldgen.world-decorations-menu.title")),
+        super(6, Style.TITLE + Style.smallCaps(Strings.text(player, "worldgen.world-decorations-menu.title")),
                 new ArrayList<>(SandboxServices.decorations().list(player.getUuid())), page);
         this.worlds = worlds;
         this.worldId = worldId;
@@ -47,7 +46,7 @@ public final class WorldDecorationsMenu extends PaginatedMenu<DecorationManifest
                 "biomes", DecorationsMenu.biomeSummary(meta.placement)));
         lore.add("");
         lore.add(Style.CTA + Style.smallCaps(Strings.text(viewer, "worldgen.world-decorations-menu.add-cta")));
-        return new ItemBuilder(Material.fromKey("minecraft:oak_sapling"))
+        return new ItemBuilder(Material.OAK_SAPLING)
                 .name("#7be05d" + Style.smallCaps(meta.name)).lore(lore).build();
     }
 
@@ -78,16 +77,16 @@ public final class WorldDecorationsMenu extends PaginatedMenu<DecorationManifest
     @Override
     protected void onLayout(int placedOnThisPage) {
         if (placedOnThisPage == 0) {
-            setItem(contentSlot(0), new ItemBuilder(Material.fromKey("minecraft:oak_sapling"))
+            setItem(contentSlot(0), new ItemBuilder(Material.OAK_SAPLING)
                     .name(Style.SOON + Style.smallCaps(Strings.text(viewer,
                             "worldgen.world-decorations-menu.empty-name")))
                     .lore(Strings.lines(viewer, "worldgen.world-decorations-menu.empty-lore"))
                     .build());
         }
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text(viewer,
-                                "worldgen.world-decorations-menu.back"))).build(),
-                p -> { Sounds.click(p); new WorldManageMenu(worlds, worldId, new WorldsMenu(worlds, p)).open(p); });
+        setBack(GeneratorEditorMenu.backItem(Strings.text(viewer, "worldgen.world-decorations-menu.back")), p -> {
+            Sounds.click(p);
+            new WorldManageMenu(worlds, worldId, new WorldsMenu(worlds, p)).open(p);
+        });
     }
 
     @Override

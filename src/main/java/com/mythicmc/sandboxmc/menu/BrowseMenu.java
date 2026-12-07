@@ -6,11 +6,11 @@ import com.mythicmc.sandboxmc.core.gui.builtin.StaticButton;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
-import com.mythicmc.sandboxmc.engine.editor.MenuButton;
 import com.mythicmc.sandboxmc.house.HouseVisits;
 import com.mythicmc.sandboxmc.house.HouseManager;
 import com.mythicmc.sandboxmc.house.PublicListing;
 import com.mythicmc.sandboxmc.house.PublishState;
+import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
@@ -30,17 +30,12 @@ import java.util.List;
 public final class BrowseMenu extends ChestMenu {
 
     private static final int[] RAIL = {0, 9, 18, 27, 36, 45};
-    private static final int[] DIVIDER = {1, 10, 19, 28, 37, 46};
-    private static final int[] CONTENT = {
-            2, 3, 4, 5, 6, 7, 8,
-            11, 12, 13, 14, 15, 16, 17,
-            20, 21, 22, 23, 24, 25, 26,
-            29, 30, 31, 32, 33, 34, 35,
-            38, 39, 40, 41, 42, 43, 44,
-    };
-    private static final int SLOT_PREV = 47;
-    private static final int SLOT_CLOSE = 49;
-    private static final int SLOT_NEXT = 51;
+    /** Five rows of seven, right of the rail and its divider. */
+    private static final int PER_PAGE = 35;
+
+    private static int content(int i) {
+        return 2 + i / 7 * 9 + i % 7;
+    }
 
     private final HouseManager houses;
     private final List<PublicListing> all;
@@ -71,56 +66,46 @@ public final class BrowseMenu extends ChestMenu {
         return selected == null ? BrowseTab.everything(all) : selected.select(all, now);
     }
 
-    private int pageCount(int total) {
-        return Math.max(1, (total + CONTENT.length - 1) / CONTENT.length);
-    }
-
     @Override
     protected void registerButtons() {
         BrowseTab[] mains = BrowseTab.values();
         for (int i = 0; i < mains.length && i < RAIL.length; i++) {
             BrowseTab main = mains[i];
-            reg(RAIL[i], new MenuButton(() -> railTile(main), (p, c) -> pick(p, main)));
+            reg(RAIL[i], TileButton.any(() -> railTile(main), p -> pick(p, main)));
         }
-        for (int slot : DIVIDER) {
-            reg(slot, new StaticButton(MenuStack.of(Material.GRAY_STAINED_GLASS_PANE,
-                    MiniText.mm("<dark_gray>|"), new Lore())));
+        for (int slot : RAIL) {
+            reg(slot + 1, new StaticButton(MenuBar.tile(Material.GRAY_STAINED_GLASS_PANE, "<dark_gray>|", new Lore())));
         }
-
         List<PublicListing> rows = rows();
-        int pages = pageCount(rows.size());
+        int pages = Math.max(1, (rows.size() + PER_PAGE - 1) / PER_PAGE);
         int current = Math.min(page, pages - 1);
         if (rows.isEmpty()) {
-            reg(CONTENT[16], new StaticButton(MenuStack.of(Material.BARRIER,
-                    MiniText.mm(Strings.text("menu.browse-menu.empty.name")),
-                    new Lore().wrap("<gray>" + (selected == null
-                            ? Strings.text("menu.browse-menu.empty.no-selection")
-                            : selected.emptyLine())))));
-        } else {
-            int from = current * CONTENT.length;
-            for (int i = 0; i < CONTENT.length && from + i < rows.size(); i++) {
-                PublicListing listing = rows.get(from + i);
-                reg(CONTENT[i], new MenuButton(() -> tile(listing), (p, c) -> visit(p, listing)));
-            }
+            reg(content(16), new StaticButton(MenuBar.tile(Material.BARRIER, Strings.text("menu.browse-menu.empty.name"),
+                    MenuBar.wrapped("<gray>" + (selected == null
+                            ? Strings.text("menu.browse-menu.empty.no-selection") : selected.emptyLine())))));
         }
-
+        int from = current * PER_PAGE;
+        for (int i = 0; i < PER_PAGE && from + i < rows.size(); i++) {
+            PublicListing listing = rows.get(from + i);
+            reg(content(i), TileButton.any(() -> tile(listing), p -> visit(p, listing)));
+        }
         if (current > 0) {
-            reg(SLOT_PREV, new MenuButton(
-                    () -> MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("menu.browse-menu.previous-page")),
-                            new Lore().add(Strings.text("menu.browse-menu.page-indicator",
-                                    "page", current, "total", pages))),
-                    (p, c) -> turn(p, current - 1)));
+            reg(47, pageArrow("menu.browse-menu.previous-page", current - 1, pages));
         }
         if (current < pages - 1) {
-            reg(SLOT_NEXT, new MenuButton(
-                    () -> MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("menu.browse-menu.next-page")),
-                            new Lore().add(Strings.text("menu.browse-menu.page-indicator",
-                                    "page", current + 2, "total", pages))),
-                    (p, c) -> turn(p, current + 1)));
+            reg(51, pageArrow("menu.browse-menu.next-page", current + 1, pages));
         }
-        reg(SLOT_CLOSE, new MenuButton(
-                () -> MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("menu.browse-menu.close")), new Lore()),
-                (p, c) -> p.closeInventory()));
+        reg(49, TileButton.any(MenuBar.tile(Material.BARRIER, Strings.text("menu.browse-menu.close"), new Lore()),
+                Player::closeInventory));
+    }
+
+    private TileButton pageArrow(String nameKey, int toPage, int pages) {
+        return TileButton.any(MenuBar.tile(Material.ARROW, Strings.text(nameKey),
+                        MenuBar.lines(Strings.text("menu.browse-menu.page-indicator", "page", toPage + 1, "total", pages))),
+                p -> {
+                    Sounds.click(p);
+                    new BrowseMenu(houses, all, now, selected, toPage).open(p);
+                });
     }
 
     private ItemStack railTile(BrowseTab main) {
@@ -145,13 +130,7 @@ public final class BrowseMenu extends ChestMenu {
         } else {
             lore.add(Strings.text("menu.browse-menu.rail-tile.cta"));
         }
-        var stack = MenuStack.of(main.icon())
-                .name(MiniText.mm("<" + main.color() + ">" + main.symbol() + " " + main.display()))
-                .lore(lore);
-        if (active) {
-            stack.glowing();
-        }
-        return stack.build();
+        return MenuBar.tile(main.icon(), "<" + main.color() + ">" + main.symbol() + " " + main.display(), lore, active);
     }
 
     private static ItemStack tile(PublicListing listing) {
@@ -186,11 +165,6 @@ public final class BrowseMenu extends ChestMenu {
         new BrowseMenu(houses, all, now, main == selected ? null : main, 0).open(player);
     }
 
-    private void turn(Player player, int toPage) {
-        Sounds.click(player);
-        new BrowseMenu(houses, all, now, selected, toPage).open(player);
-    }
-
     private void visit(Player player, PublicListing listing) {
         HouseVisits.prepare(player, houses, listing.owner(), listing.slot(), house -> {
             // Spam-click on the sandbox just entered: close and do nothing so the teleport and owner ping don't re-
@@ -202,7 +176,7 @@ public final class BrowseMenu extends ChestMenu {
             // Re-check live: staff may have unpublished the sandbox since the scan snapshot.
             PublishState publish = house.settings().publish();
             boolean owner = listing.owner().equals(player.getUuid());
-            if (!owner && !com.mythicmc.sandboxmc.permission.AdminMode.isActive(player)
+            if (!owner && !AdminMode.isActive(player)
                     && !publish.isPublic()) {
                 Msg.cant(player, Strings.text("menu.browse-menu.no-longer-public"));
                 player.closeInventory();

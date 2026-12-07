@@ -11,7 +11,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * A scope is an opaque key: <owner>-<slot> for a house, world-<id> for a shared world (a UUID owner is never
@@ -50,111 +50,86 @@ public final class StatStore implements com.mythicmc.sandboxmc.util.HouseDataArc
         }
     }
 
-    public synchronized double getPlayer(UUID player, String scope, String key, double def) {
+    /** f's result for the scope's stats, under their lock; def when there is no scope. */
+    private <T> T on(String scope, T def, Function<ScopeStats, T> f) {
         ScopeStats hs = stats(scope);
-        if (hs == null || player == null) {
+        if (hs == null) {
             return def;
         }
         synchronized (hs) {
-            Map<String, Double> m = hs.players.get(player.toString());
-            if (m == null) {
-                return def;
-            }
-            Double v = m.get(key);
-            return v == null ? def : v;
+            return f.apply(hs);
         }
+    }
+
+    private static double value(Map<String, Double> m, String key, double def) {
+        Double v = m == null ? null : m.get(key);
+        return v == null ? def : v;
+    }
+
+    public synchronized double getPlayer(UUID player, String scope, String key, double def) {
+        return player == null ? def : on(scope, def, hs -> value(hs.players.get(player.toString()), key, def));
     }
 
     public synchronized double getGlobal(String scope, String key, double def) {
-        ScopeStats hs = stats(scope);
-        if (hs == null) {
-            return def;
-        }
-        synchronized (hs) {
-            Double v = hs.globals.get(key);
-            return v == null ? def : v;
-        }
+        return on(scope, def, hs -> value(hs.globals, key, def));
     }
 
     public synchronized void setPlayer(UUID player, String scope, String key, double value) {
-        ScopeStats hs = stats(scope);
-        if (hs == null || player == null) {
-            return;
-        }
-        synchronized (hs) {
+        if (player == null) return;
+        on(scope, null, hs -> {
             Double previous = hs.players.computeIfAbsent(player.toString(), k -> new HashMap<>()).put(key, value);
             if (previous == null || Double.compare(previous, value) != 0) hs.rankings.remove(key);
-        }
+            return null;
+        });
     }
 
     public synchronized void setGlobal(String scope, String key, double value) {
-        ScopeStats hs = stats(scope);
-        if (hs == null) {
-            return;
-        }
-        synchronized (hs) {
-            hs.globals.put(key, value);
-        }
+        on(scope, null, hs -> hs.globals.put(key, value));
     }
 
     public synchronized Set<String> allKeys(String scope) {
-        ScopeStats hs = stats(scope);
-        if (hs == null) {
-            return Set.of();
-        }
-        synchronized (hs) {
+        return on(scope, Set.of(), hs -> {
             Set<String> keys = new HashSet<>(hs.globals.keySet());
-            for (Map<String, Double> m : hs.players.values()) {
-                keys.addAll(m.keySet());
-            }
+            hs.players.values().forEach(m -> keys.addAll(m.keySet()));
             return keys;
-        }
+        });
     }
 
+    /** The scope's players by the key's value, highest first, cached until a value changes; n <= 0 is all. */
     public synchronized List<Map.Entry<UUID, Double>> topPlayers(String scope, String key, int n) {
-        ScopeStats hs = stats(scope);
-        if (hs == null) return List.of();
-        List<Map.Entry<UUID, Double>> all = hs.rankings.computeIfAbsent(key, ignored -> {
+        List<Map.Entry<UUID, Double>> all = on(scope, List.of(), hs -> hs.rankings.computeIfAbsent(key, k -> {
             List<Map.Entry<UUID, Double>> sorted = new ArrayList<>();
             playerValues(scope, key).forEach((player, value) -> sorted.add(Map.entry(player, value)));
-            sorted.sort(Comparator.comparingDouble((Map.Entry<UUID, Double> e) -> e.getValue()).reversed());
+            sorted.sort(Map.Entry.<UUID, Double>comparingByValue().reversed());
             return List.copyOf(sorted);
-        });
+        }));
         return n > 0 && all.size() > n ? all.subList(0, n) : all;
     }
 
+    /** Players whose id is not a UUID are skipped. */
     public synchronized Map<UUID, Double> playerValues(String scope, String key) {
-        ScopeStats hs = stats(scope);
-        if (hs == null) {
-            return Map.of();
-        }
-        Map<UUID, Double> out = new HashMap<>();
-        synchronized (hs) {
-            for (Map.Entry<String, Map<String, Double>> e : hs.players.entrySet()) {
-                Double v = e.getValue().get(key);
-                if (v != null) {
-                    try {
-                        out.put(UUID.fromString(e.getKey()), v);
-                    } catch (IllegalArgumentException ignored) {
-                    }
+        return on(scope, Map.of(), hs -> {
+            Map<UUID, Double> out = new HashMap<>();
+            hs.players.forEach((id, m) -> {
+                Double v = m.get(key);
+                if (v == null) return;
+                try {
+                    out.put(UUID.fromString(id), v);
+                } catch (IllegalArgumentException notAPlayer) {
+                    // a hand-edited file's stray key, skipped as documented
                 }
-            }
-        }
-        return out;
+            });
+            return out;
+        });
     }
 
     public synchronized void deleteKey(String scope, String key) {
-        ScopeStats hs = stats(scope);
-        if (hs == null) {
-            return;
-        }
-        synchronized (hs) {
+        on(scope, null, hs -> {
             hs.rankings.remove(key);
             hs.globals.remove(key);
-            for (Map<String, Double> m : hs.players.values()) {
-                m.remove(key);
-            }
-        }
+            hs.players.values().forEach(m -> m.remove(key));
+            return null;
+        });
     }
 
     public synchronized void saveAll() {
@@ -190,10 +165,7 @@ public final class StatStore implements com.mythicmc.sandboxmc.util.HouseDataArc
     }
 
     private ScopeStats stats(String scope) {
-        if (scope == null) {
-            return null;
-        }
-        return byScope.computeIfAbsent(scope, this::load);
+        return scope == null ? null : byScope.computeIfAbsent(scope, this::load);
     }
 
     private ScopeStats load(String key) {

@@ -12,14 +12,12 @@ import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
 import com.mythicmc.sandboxmc.build.support.Pitch;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ItemBoundPattern;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
 import com.mythicmc.sandboxmc.build.tools.generics.ToolJobs;
 import com.mythicmc.sandboxmc.build.tools.generics.ToolSoundCd;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.layer.commands.LayerItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.layer.menu.LayerToolMenu;
@@ -43,20 +41,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public class LayerTool extends CreativeTool<LayerTool.Settings, LayerTool.Preferences> implements SnipeWorkTool<LayerTool.Settings> {
-    private final SnipeWorkHandler<Settings, LayerTool> snipeHandler;
+public class LayerTool extends SnipeWorkTool<LayerTool.Settings, LayerTool.Preferences> {
     private final ToolSoundCd soundCd = new ToolSoundCd();
 
     public static final TextColor COLOR = TextColor.color(219, 166, 185);
 
     public LayerTool() {
-        super(CreativeToolType.LAYER, new ToolDataDef<>(Settings::new, Settings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.layer.layer-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.LAYER, new ToolDataDef<>(Settings::new, Settings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.layer.layer-tool.job-title"));
     }
 
     @Override

@@ -110,7 +110,6 @@ final class SessionModule {
         });
         // isFirstSpawn is only first-per-session, so a persistent store gates the one-time intro.
         WelcomeStore welcomed = new WelcomeStore(SandboxPaths.data("players", "welcomed.json"));
-        ctx.welcome = welcomed;
         ctx.events.addListener(PlayerSpawnEvent.class, event -> {
             if (event.isFirstSpawn() && welcomed.firstTime(event.getPlayer().getUuid())) {
                 Welcome.sendFirstTime(event.getPlayer());
@@ -124,9 +123,7 @@ final class SessionModule {
         // gamemode captured before guest mode overwrites it), before SandboxHotbar (pinned star re-
         // given after the swap), before PlayerProfiles (disconnect banks real state first).
         Plots.install(ctx.houses);
-        if (ctx.plotInventories == null) {
-            ctx.plotInventories = new PlotInventories(SandboxPaths.data("players", "plot-inventories"));
-        }
+        ctx.plotInventories = new PlotInventories(SandboxPaths.data("players", "plot-inventories"));
         // Before PlotBoundary: a disconnect returns a crafting table's inputs before the inventory is banked.
         Workstations.register(ctx.events, ctx.houses);
         PlotBoundary.register(ctx.events, ctx.plotInventories);
@@ -134,9 +131,7 @@ final class SessionModule {
         // Minecraft's saved-hotbar feature otherwise imports arbitrary items from other worlds.
         CreativeItemGuard.register(ctx.events);
 
-        if (ctx.profiles == null) {
-            ctx.profiles = new PlayerProfiles(SandboxPaths.data("players", "profiles"));
-        }
+        ctx.profiles = new PlayerProfiles(SandboxPaths.data("players", "profiles"));
         ctx.profiles.register(ctx.events);
 
         BuildModeStore.init(SandboxPaths.data("players", "buildmode.json"));

@@ -1,20 +1,16 @@
 package com.mythicmc.sandboxmc.worldgen;
 
-import com.mythicmc.sandboxmc.text.Strings;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.SandboxServices;
 import com.mythicmc.sandboxmc.menu.ItemBuilder;
 import com.mythicmc.sandboxmc.menu.Menu;
 import com.mythicmc.sandboxmc.menu.Style;
-import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
-import com.mythicmc.sandboxmc.sign.SignInput;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.Material;
 
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -50,19 +46,19 @@ public final class BiomeAffinityMenu extends Menu {
                 break;
             }
             String biome = entry.getKey();
-            setButton(SLOTS[i++], new ItemBuilder(Material.fromKey("minecraft:oak_leaves"))
+            setButton(SLOTS[i++], new ItemBuilder(Material.OAK_LEAVES)
                             .name("#7be05d" + Style.smallCaps(biome))
                             .lore(Style.LORE + "Weight: &f" + entry.getValue(),
                                     "",
                                     Style.LORE + Style.smallCaps("left-click") + " &7change weight",
                                     Style.LORE + Style.smallCaps("right-click") + " &7remove")
                             .build(),
-                    p -> editWeight(p, biome),
+                    p -> promptWeight(p, biome),
                     p -> removeBiome(p, biome));
         }
 
         if (i < SLOTS.length) {
-            setButton(SLOTS[i], new ItemBuilder(Material.fromKey("minecraft:lime_dye"))
+            setButton(SLOTS[i], new ItemBuilder(Material.LIME_DYE)
                             .name("#7be05d" + Style.smallCaps("add biome"))
                             .lore(Style.LORE + "Type a biome id this",
                                     Style.LORE + "decoration spawns in.",
@@ -72,15 +68,16 @@ public final class BiomeAffinityMenu extends Menu {
                     this::addBiome);
         }
 
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps("back to placement")).build(),
-                p -> { Sounds.click(p); back.accept(p); });
-        setClose(new ItemBuilder(Material.fromKey("minecraft:barrier"))
-                .name(Style.DESTRUCTIVE + Style.smallCaps("close")).build(), Player::closeInventory);
+        setBack(GeneratorEditorMenu.backItem("back to placement"), p -> {
+            Sounds.click(p);
+            back.accept(p);
+        });
+        setClose(new ItemBuilder(Material.BARRIER).name(Style.DESTRUCTIVE + Style.smallCaps("close")).build(),
+                Player::closeInventory);
     }
 
     private void addBiome(Player player) {
-        SignInput.open(player, List.of("", "↑ ↑ ↑ ↑ ↑", Style.smallCaps("biome id"), ""), id -> {
+        GeneratorEditorMenu.sign(player, "", "biome id", id -> {
             String biome = id.trim().toLowerCase();
             if (biome.isEmpty()) {
                 Sounds.fail(player);
@@ -91,12 +88,8 @@ public final class BiomeAffinityMenu extends Menu {
         });
     }
 
-    private void editWeight(Player player, String biome) {
-        promptWeight(player, biome);
-    }
-
     private void promptWeight(Player player, String biome) {
-        SignInput.open(player, List.of("", "↑ ↑ ↑ ↑ ↑", Style.smallCaps("weight for " + biome), ""), in -> {
+        GeneratorEditorMenu.sign(player, "", "weight for " + biome, in -> {
             int weight;
             try {
                 weight = Integer.parseInt(in.trim());
@@ -126,6 +119,6 @@ public final class BiomeAffinityMenu extends Menu {
 
     @Override
     protected MenuGate gate() {
-        return MenuGate.custom("worldgen authoring is staff only, matching /worlds and /generators", AdminMode::isActive);
+        return GeneratorEditorMenu.STAFF;
     }
 }

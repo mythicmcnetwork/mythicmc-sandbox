@@ -50,35 +50,54 @@ public final class StatServiceImpl implements StatService {
     }
 
     public void setWorldStats(Function<Instance, String> resolver) {
-        this.worldScope = resolver != null ? resolver : (instance -> null);
+        this.worldScope = resolver;
     }
 
     private static String houseScope(House house) {
         return house == null || !house.dataActive() ? null : house.owner() + "-" + house.slot();
     }
 
-    private String scope(ActionContext ctx) {
-        if (ctx.house() != null) {
-            return houseScope(ctx.house());
-        }
-        return ctx.instance() == null ? null : worldScope.apply(ctx.instance());
-    }
-
-    private String scopeForPlayer(Player player) {
-        House house = houses.byInstance(player.getInstance());
+    /** The house's scope when there is a house, else the shared world's, else null. */
+    private String scope(House house, Instance instance) {
         if (house != null) {
             return houseScope(house);
         }
-        return player.getInstance() == null ? null : worldScope.apply(player.getInstance());
+        return instance == null ? null : worldScope.apply(instance);
     }
 
-    // Resolve house validity under the archive/forget monitor: a queued op must not retain a stale scope
-    // and recreate deleted data.
+    private String scope(ActionContext ctx) {
+        return scope(ctx.house(), ctx.instance());
+    }
+
+    private String scopeForPlayer(Player player) {
+        return scope(houses.byInstance(player.getInstance()), player.getInstance());
+    }
+
+    private static UUID id(ActionContext ctx) {
+        return ctx.player() == null ? null : ctx.player().getUuid();
+    }
+
+    // Every call resolves the scope under the store's monitor, the one archive and forget hold: a queued op must
+    // not retain a stale scope and recreate deleted data. The store ignores a null player or scope.
+
+    private double read(UUID player, String scope, String key, double def) {
+        return player == null ? def : store.getPlayer(player, scope, key, def);
+    }
+
+    private void write(UUID player, String scope, String key, double value) {
+        store.setPlayer(player, scope, key, value);
+        ensureRegistered(key);
+    }
+
+    private void writeGlobal(String scope, String key, double value) {
+        store.setGlobal(scope, key, value);
+        ensureRegistered(key);
+    }
 
     @Override
     public double get(UUID player, House house, String key, double def) {
         synchronized (store) {
-            return store.getPlayer(player, houseScope(house), key, def);
+            return read(player, houseScope(house), key, def);
         }
     }
 
@@ -92,41 +111,21 @@ public final class StatServiceImpl implements StatService {
     @Override
     public void set(UUID player, House house, String key, double value) {
         synchronized (store) {
-            store.setPlayer(player, houseScope(house), key, value);
-            ensureRegistered(key);
+            write(player, houseScope(house), key, value);
         }
     }
 
     @Override
     public void setGlobal(House house, String key, double value) {
         synchronized (store) {
-            store.setGlobal(houseScope(house), key, value);
-            ensureRegistered(key);
-        }
-    }
-
-    @Override
-    public void add(UUID player, House house, String key, double delta) {
-        synchronized (store) {
-            set(player, house, key, get(player, house, key, 0) + delta);
-        }
-    }
-
-    @Override
-    public void addGlobal(House house, String key, double delta) {
-        synchronized (store) {
-            setGlobal(house, key, getGlobal(house, key, 0) + delta);
+            writeGlobal(houseScope(house), key, value);
         }
     }
 
     @Override
     public void setStat(ActionContext ctx, String key, double value) {
         synchronized (store) {
-            if (ctx.player() == null) {
-                return;
-            }
-            store.setPlayer(ctx.player().getUuid(), scope(ctx), key, value);
-            ensureRegistered(key);
+            if (ctx.player() != null) write(id(ctx), scope(ctx), key, value);
         }
     }
 
@@ -140,15 +139,14 @@ public final class StatServiceImpl implements StatService {
     @Override
     public double getStat(ActionContext ctx, String key, double def) {
         synchronized (store) {
-            return ctx.player() == null ? def : store.getPlayer(ctx.player().getUuid(), scope(ctx), key, def);
+            return read(id(ctx), scope(ctx), key, def);
         }
     }
 
     @Override
     public void setGlobalStat(ActionContext ctx, String key, double value) {
         synchronized (store) {
-            store.setGlobal(scope(ctx), key, value);
-            ensureRegistered(key);
+            writeGlobal(scope(ctx), key, value);
         }
     }
 
@@ -173,10 +171,9 @@ public final class StatServiceImpl implements StatService {
                 return text;
             }
             String scope = scope(ctx);
-            UUID player = ctx.player() != null ? ctx.player().getUuid() : null;
+            UUID player = id(ctx);
             String out = replace(GSTAT, text, key -> format(store.getGlobal(scope, key, 0)));
-            out = replace(STAT, out, key -> format(player == null ? 0 : store.getPlayer(player, scope, key, 0)));
-            return out;
+            return replace(STAT, out, key -> format(read(player, scope, key, 0)));
         }
     }
 
@@ -191,13 +188,6 @@ public final class StatServiceImpl implements StatService {
     public List<Map.Entry<UUID, Double>> topPlayers(House house, String key, int n) {
         synchronized (store) {
             return store.topPlayers(houseScope(house), key, n);
-        }
-    }
-
-    @Override
-    public Map<UUID, Double> leaderboard(House house, String key) {
-        synchronized (store) {
-            return store.playerValues(houseScope(house), key);
         }
     }
 

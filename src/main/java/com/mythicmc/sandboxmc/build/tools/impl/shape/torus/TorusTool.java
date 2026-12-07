@@ -9,17 +9,19 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.support.NumberFmt;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
 import com.mythicmc.sandboxmc.build.tools.generics.ToolSoundCd;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.torus.commands.TorusItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.torus.menu.TorusToolMenu;
-import com.mythicmc.sandboxmc.build.tools.impl.shape.torus.snipe.TorusSnipe;
+import com.mythicmc.sandboxmc.build.tools.snipe.BoxSnipe;
+import net.minestom.server.item.Material;
+import net.minestom.server.instance.block.Block;
+import net.minestom.server.color.Color;
+import net.minestom.server.collision.BoundingBox;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.torus.work.TorusGenSettings;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.torus.work.TorusWork;
 import com.mythicmc.sandboxmc.build.tools.menus.ItemRef;
@@ -38,22 +40,15 @@ import java.util.List;
 
 import static com.mythicmc.sandboxmc.build.tools.impl.shape.torus.TorusTool.Preferences;
 
-public class TorusTool extends CreativeTool<TorusToolSettings, Preferences> implements SnipeWorkTool<TorusToolSettings> {
+public class TorusTool extends SnipeWorkTool<TorusToolSettings, Preferences> {
     public static final String ICON = "◍";
     public static final int DEFAULT_RADIUS = 8;
     public static final int DEFAULT_TUBE = 3;
 
-    private final SnipeWorkHandler<TorusToolSettings, TorusTool> snipeHandler;
     private final ToolSoundCd soundCd = new ToolSoundCd();
 
     public TorusTool() {
-        super(CreativeToolType.TORUS, new ToolDataDef<>(TorusToolSettings::new, TorusToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.torus.torus-tool.job-name"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.TORUS, new ToolDataDef<>(TorusToolSettings::new, TorusToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.torus.torus-tool.job-name"));
     }
 
     @Override
@@ -118,7 +113,12 @@ public class TorusTool extends CreativeTool<TorusToolSettings, Preferences> impl
 
     @Override
     public @Nullable ToolSnipe<TorusToolSettings> createSnipe(BuildPlayer player) {
-        return new TorusSnipe(player, this);
+        return new BoxSnipe<>(player, Material.MAGENTA_STAINED_GLASS, new Color(220, 100, 220), Block.MAGENTA_STAINED_GLASS, new Color(224, 140, 224),
+                (target, s) -> {
+                    int tube = (int) s.getTube();
+                    int outer = (int) s.getRadius() + tube;
+                    return new BoundingBox(outer * 2 + 1, tube * 2 + 1, outer * 2 + 1, target.asVec().sub(outer, tube, outer));
+                });
     }
 
     public static class Preferences {

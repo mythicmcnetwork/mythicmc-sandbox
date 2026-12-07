@@ -62,7 +62,7 @@ public final class DialogueEditMenu extends ChestMenu {
         menuList.distribute(nodes, this::reg);
 
         reg(47, new TileButton(createTile(), this::create));
-        reg(49, new GoBackButton(new DialoguesMenu(engine, houses, store, house, 0)));
+        reg(49, new GoBackButton(new DialoguesMenu(engine, houses, store, house)));
     }
 
     private ChestButton row(DialogueNode node) {
@@ -123,7 +123,7 @@ public final class DialogueEditMenu extends ChestMenu {
 
     private void create(Player player) {
         SignUX.display(player, SignUX.inputLines(Strings.text("npc.dialogue.dialogue-edit-menu.new-node-id")), inputs -> {
-            String id = DialoguesMenu.sanitize(inputs[0]);
+            String id = com.mythicmc.sandboxmc.gui.HouseIdListMenu.sanitizeId(inputs[0]);
             if (id.isEmpty() || dialogue.nodes().containsKey(id)) {
                 Sounds.fail(player);
                 reopen(player);

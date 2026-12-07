@@ -7,12 +7,10 @@ import com.mythicmc.sandboxmc.build.jobs.BlocksWork;
 import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.ToolSidebar;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.pyramid.commands.PyramidItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.shape.pyramid.menu.PyramidToolMenu;
@@ -34,19 +32,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class PyramidTool extends CreativeTool<PyramidToolSettings, PyramidTool.Preferences> implements SnipeWorkTool<PyramidToolSettings> {
+public class PyramidTool extends SnipeWorkTool<PyramidToolSettings, PyramidTool.Preferences> {
     public static final String ICON = "⃤";
 
-    private final SnipeWorkHandler<PyramidToolSettings, PyramidTool> snipeHandler;
 
     public PyramidTool() {
-        super(CreativeToolType.PYRAMID, new ToolDataDef<>(PyramidToolSettings::new, PyramidToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.shape.pyramid.pyramid-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.PYRAMID, new ToolDataDef<>(PyramidToolSettings::new, PyramidToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.shape.pyramid.pyramid-tool.job-title"));
     }
 
     @Override

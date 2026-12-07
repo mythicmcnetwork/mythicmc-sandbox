@@ -1,43 +1,39 @@
 package com.mythicmc.sandboxmc.particle;
 
-import com.mythicmc.sandboxmc.permission.Gates;
+import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
+import com.mythicmc.sandboxmc.build.support.Pitch;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.signui.SignUX;
+import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
-import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
-import com.mythicmc.sandboxmc.build.support.Pitch;
 import com.mythicmc.sandboxmc.engine.preset.PresetLibrary;
 import com.mythicmc.sandboxmc.permission.Capability;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.text.Strings;
+import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import net.minestom.server.sound.SoundEvent;
-import net.minestom.server.timer.Task;
-import net.minestom.server.timer.TaskSchedule;
 
-import java.util.List;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
-/**
- * Manage screen for one particle preset: edit in the studio, preview, rename, duplicate, delete (delegated to the
- * {@link PresetLibrary}).
- */
+/** Manage one particle preset: edit in the studio, preview, rename, duplicate, delete. */
 public final class ParticlePresetMenu extends ChestMenu {
-    private static final int PREVIEW_EMISSIONS = 30;
+    private static final String K = "particle.particle-preset-menu.";
+    private static final Sound DELETED = Sound.sound(SoundEvent.ENTITY_DRAGON_FIREBALL_EXPLODE, Sound.Source.PLAYER, 0.9f, 0.35f);
 
     private final PresetLibrary library;
     private final String name;
     private final Consumer<Player> back;
 
     public ParticlePresetMenu(PresetLibrary library, String name, Consumer<Player> back) {
-        super(Strings.text("particle.particle-preset-menu.title", "name", name), ChestSize.FOUR);
+        super(Strings.text(K + "title", "name", name), ChestSize.FOUR);
         this.library = library;
         this.name = name;
         this.back = back;
@@ -46,139 +42,52 @@ public final class ParticlePresetMenu extends ChestMenu {
     @Override
     protected void registerButtons() {
         ParticleSpec spec = ParticlePresetsMenu.specOf(library, name);
-
-        Lore editLore = new Lore();
-        editLore.wrap(Strings.text("particle.particle-preset-menu.edit.lore"));
-        editLore.addEmpty();
-        editLore.add(Strings.text("particle.particle-preset-menu.edit.cta"));
-        reg(11, new ClickTile(
-                MenuStack.of(ParticleIcons.iconFor(spec.particle), MiniText.mm(Strings.text("particle.particle-preset-menu.edit.name")), editLore),
+        reg(11, ClickTile.of(ParticleIcons.iconFor(spec.particle), K + "edit",
                 p -> ParticleStudioMenu.openEditPreset(p, library, name, back)));
-
-        Lore testLore = new Lore();
-        testLore.wrap(Strings.text("particle.particle-preset-menu.preview.lore"));
-        testLore.addEmpty();
-        testLore.add(Strings.text("particle.particle-preset-menu.preview.cta"));
-        reg(12, new ClickTile(
-                MenuStack.of(Material.FIREWORK_ROCKET, MiniText.mm(Strings.text("particle.particle-preset-menu.preview.name")), testLore),
-                this::preview));
-
-        Lore renameLore = new Lore();
-        renameLore.wrap(Strings.text("particle.particle-preset-menu.rename.lore"));
-        renameLore.addEmpty();
-        renameLore.add(Strings.text("particle.particle-preset-menu.rename.cta"));
-        reg(13, new ClickTile(
-                MenuStack.of(Material.NAME_TAG, MiniText.mm(Strings.text("particle.particle-preset-menu.rename.name")), renameLore),
-                this::promptRename));
-
-        Lore dupLore = new Lore();
-        dupLore.wrap(Strings.text("particle.particle-preset-menu.duplicate.lore"));
-        dupLore.addEmpty();
-        dupLore.add(Strings.text("particle.particle-preset-menu.duplicate.cta"));
-        reg(14, new ClickTile(
-                MenuStack.of(Material.BOOK, MiniText.mm(Strings.text("particle.particle-preset-menu.duplicate.name")), dupLore),
-                this::promptDuplicate));
-
-        Lore deleteLore = new Lore();
-        deleteLore.wrap(Strings.text("particle.particle-preset-menu.delete.lore"));
-        deleteLore.addEmpty();
-        deleteLore.add(Strings.text("particle.particle-preset-menu.delete.cta"));
-        reg(15, new ClickTile(
-                MenuStack.of(Material.TNT, MiniText.mm(Strings.text("particle.particle-preset-menu.delete.name")), deleteLore),
-                this::confirmDelete));
-
-        reg(size.bottomCenter(), ClickTile.back(Strings.text("particle.particle-preset-menu.back-label"), back));
+        reg(12, ClickTile.of(Material.FIREWORK_ROCKET, K + "preview",
+                p -> ParticleEmitter.preview(p, ParticlePresetsMenu.specOf(library, name), () -> reopen(p))));
+        reg(13, ClickTile.of(Material.NAME_TAG, K + "rename", p -> promptCopy(p, "rename", true, library::rename)));
+        reg(14, ClickTile.of(Material.BOOK, K + "duplicate", p -> promptCopy(p, "duplicate", false, library::duplicate)));
+        reg(15, ClickTile.of(Material.TNT, K + "delete", this::confirmDelete));
+        reg(size.bottomCenter(), ClickTile.back(Strings.text(K + "back-label"), back));
     }
 
-    private void preview(Player player) {
-        // Preview straight through the emitter for ~3 seconds; close the inventory so it is visible, then re-open
-        // afterwards.
-        ParticleSpec snapshot = ParticlePresetsMenu.specOf(library, name);
-        player.closeInventory();
-        Task[] holder = new Task[1];
-        int[] counter = {0};
-        holder[0] = MinecraftServer.getSchedulerManager().buildTask(() -> {
-            if (!player.isOnline() || player.getInstance() == null) {
-                holder[0].cancel();
-                return;
-            }
-            if (counter[0] >= PREVIEW_EMISSIONS) {
-                holder[0].cancel();
-                reopen(player);
-                return;
-            }
-            ParticleEmitter.emit(List.of(player), player.getPosition(), snapshot, counter[0]);
-            counter[0]++;
-        }).repeat(TaskSchedule.tick(2)).schedule();
-    }
-
-    private void promptRename(Player player) {
-        SignUX.display(player, SignUX.inputLines(Strings.text("particle.particle-preset-menu.rename.sign-prompt")), inputs -> {
-            String trimmed = inputs[0].trim();
-            if (trimmed.isEmpty() || trimmed.equals(name)) {
+    /** Rename or duplicate to a typed name; on success the new preset's screen opens. */
+    private void promptCopy(Player player, String key, boolean rejectSame, BiPredicate<String, String> op) {
+        SignUX.display(player, SignUX.inputLines(Strings.text(K + key + ".sign-prompt")), inputs -> {
+            String target = inputs[0].trim();
+            if (target.isEmpty() || (rejectSame && target.equals(name))) {
                 fail(player);
                 reopen(player);
-                return;
-            }
-            if (library.rename(name, trimmed)) {
-                success(player, Strings.text("particle.particle-preset-menu.rename.success-title"),
-                        MiniText.mm(Strings.text("particle.particle-preset-menu.rename.success-message", "name", trimmed)));
-                new ParticlePresetMenu(library, trimmed, back).display(player);
+            } else if (op.test(name, target)) {
+                BuildPlayer bp = BuildPlayer.of(player);
+                bp.playSound(SoundEvent.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, Pitch.base(1.0).addRand(0.1));
+                bp.sendPit(NamedTextColor.GREEN, Strings.text(K + key + ".success-title"),
+                        MiniText.mm(Strings.text(K + key + ".success-message", "name", target)));
+                new ParticlePresetMenu(library, target, back).display(player);
             } else {
                 fail(player);
-                BuildPlayer.of(player).sendPit(NamedTextColor.RED, Strings.text("particle.particle-preset-menu.error-title"),
-                        MiniText.mm(Strings.text("particle.particle-preset-menu.rename.error-message", "name", trimmed)));
-                reopen(player);
-            }
-        });
-    }
-
-    private void promptDuplicate(Player player) {
-        SignUX.display(player, SignUX.inputLines(Strings.text("particle.particle-preset-menu.duplicate.sign-prompt")), inputs -> {
-            String trimmed = inputs[0].trim();
-            if (trimmed.isEmpty()) {
-                fail(player);
-                reopen(player);
-                return;
-            }
-            if (library.duplicate(name, trimmed)) {
-                success(player, Strings.text("particle.particle-preset-menu.duplicate.success-title"),
-                        MiniText.mm(Strings.text("particle.particle-preset-menu.duplicate.success-message", "name", trimmed)));
-                new ParticlePresetMenu(library, trimmed, back).display(player);
-            } else {
-                fail(player);
-                BuildPlayer.of(player).sendPit(NamedTextColor.RED, Strings.text("particle.particle-preset-menu.error-title"),
-                        MiniText.mm(Strings.text("particle.particle-preset-menu.duplicate.error-message", "name", trimmed)));
+                BuildPlayer.of(player).sendPit(NamedTextColor.RED, Strings.text(K + "error-title"),
+                        MiniText.mm(Strings.text(K + key + ".error-message", "name", target)));
                 reopen(player);
             }
         });
     }
 
     private void confirmDelete(Player player) {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("particle.particle-preset-menu.delete.confirm-lore"));
-        ItemStack question = MenuStack.of(Material.TNT,
-                MiniText.mm(Strings.text("particle.particle-preset-menu.delete.confirm-name", "name", name)), lore);
-        new ParticleConfirm(Strings.text("particle.particle-preset-menu.delete.confirm-title"), question,
-                p -> {
-                    library.delete(name);
-                    p.playSound(net.kyori.adventure.sound.Sound.sound(SoundEvent.ENTITY_DRAGON_FIREBALL_EXPLODE,
-                            net.kyori.adventure.sound.Sound.Source.PLAYER, 0.9f, 0.35f));
-                    BuildPlayer.of(p).sendPit(NamedTextColor.RED, Strings.text("particle.particle-preset-menu.delete.deleted-title"),
-                            MiniText.mm(Strings.text("particle.particle-preset-menu.delete.deleted-message", "name", name)));
-                    back.accept(p);
-                },
-                this::reopen).display(player);
+        ItemStack question = MenuStack.of(Material.TNT, MiniText.mm(Strings.text(K + "delete.confirm-name", "name", name)),
+                new Lore().wrap(Strings.text(K + "delete.confirm-lore")));
+        new ParticleConfirm(Strings.text(K + "delete.confirm-title"), question, p -> {
+            library.delete(name);
+            p.playSound(DELETED);
+            BuildPlayer.of(p).sendPit(NamedTextColor.RED, Strings.text(K + "delete.deleted-title"),
+                    MiniText.mm(Strings.text(K + "delete.deleted-message", "name", name)));
+            back.accept(p);
+        }, this::reopen).display(player);
     }
 
     private void reopen(Player player) {
         new ParticlePresetMenu(library, name, back).display(player);
-    }
-
-    private static void success(Player player, String title, net.kyori.adventure.text.Component message) {
-        BuildPlayer bp = BuildPlayer.of(player);
-        bp.playSound(SoundEvent.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, Pitch.base(1.0).addRand(0.1));
-        bp.sendPit(NamedTextColor.GREEN, title, message);
     }
 
     private static void fail(Player player) {

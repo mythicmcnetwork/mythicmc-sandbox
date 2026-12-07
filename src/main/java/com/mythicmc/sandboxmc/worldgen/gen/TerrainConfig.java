@@ -25,37 +25,12 @@ public final class TerrainConfig {
     public String platformBlock = "minecraft:grass_block";
     public int platformRadius = 12;
 
-    public TerrainConfig() {
-    }
-
-    /** Deep copy: sharing it would make editing a copy change the default's terrain, saved to disk. */
-    public TerrainConfig copy() {
-        TerrainConfig c = new TerrainConfig();
-        c.mode = mode;
-        c.continentToHeight = continentToHeight == null ? null : continentToHeight.copy();
-        c.baseY = baseY;
-        c.erosionInfluence = erosionInfluence;
-        c.weirdnessJaggedness = weirdnessJaggedness;
-        c.detailAmplitude = detailAmplitude;
-        c.minHeight = minHeight;
-        c.use3dDensity = use3dDensity;
-        c.densityBias = densityBias;
-        c.flatLayers = new ArrayList<>(flatLayers);
-        c.platformBlock = platformBlock;
-        c.platformRadius = platformRadius;
-        return c;
-    }
-
     public WorldMode mode() {
         return WorldMode.byName(mode);
     }
 
     public Block platformBlockResolved() {
-        if (platformBlock == null) {
-            return Block.GRASS_BLOCK;
-        }
-        Block resolved = Block.fromKey(platformBlock);
-        return resolved == null ? Block.GRASS_BLOCK : resolved;
+        return GenContext.block(platformBlock, Block.GRASS_BLOCK);
     }
 
     public List<Layer> layers() {
@@ -87,11 +62,7 @@ public final class TerrainConfig {
     }
 
     public int flatThickness() {
-        int total = 0;
-        for (Layer layer : layers()) {
-            total += layer.count();
-        }
-        return total;
+        return layers().stream().mapToInt(Layer::count).sum();
     }
 
     public record Layer(Block block, int count) {

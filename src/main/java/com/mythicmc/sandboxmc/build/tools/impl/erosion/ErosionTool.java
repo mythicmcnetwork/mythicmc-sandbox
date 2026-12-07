@@ -9,11 +9,9 @@ import com.mythicmc.sandboxmc.build.mode.BuildPlayer;
 import com.mythicmc.sandboxmc.core.gui.support.InputFmt;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.build.support.Pitch;
-import com.mythicmc.sandboxmc.build.tools.CreativeTool;
 import com.mythicmc.sandboxmc.build.tools.CreativeToolType;
 import com.mythicmc.sandboxmc.build.tools.click.ToolClick;
 import com.mythicmc.sandboxmc.build.tools.data.ToolDataDef;
-import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkHandler;
 import com.mythicmc.sandboxmc.build.tools.generics.snipe.SnipeWorkTool;
 import com.mythicmc.sandboxmc.build.tools.impl.erosion.commands.ErosionItemCommand;
 import com.mythicmc.sandboxmc.build.tools.impl.erosion.menu.ErosionToolMenu;
@@ -37,17 +35,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-public class ErosionTool extends CreativeTool<ErosionToolSettings, ErosionTool.Preferences> implements SnipeWorkTool<ErosionToolSettings> {
-    private final SnipeWorkHandler<ErosionToolSettings, ErosionTool> snipeHandler;
+public class ErosionTool extends SnipeWorkTool<ErosionToolSettings, ErosionTool.Preferences> {
 
     public ErosionTool() {
-        super(CreativeToolType.EROSION, new ToolDataDef<>(ErosionToolSettings::new, ErosionToolSettings.class, Preferences::new, Preferences.class));
-        this.snipeHandler = new SnipeWorkHandler<>(Strings.text("build.tools.impl.erosion.erosion-tool.job-title"), this);
-    }
-
-    @Override
-    protected void handleUse(BuildPlayer player, ToolClick click) {
-        snipeHandler.handleUse(player, click);
+        super(CreativeToolType.EROSION, new ToolDataDef<>(ErosionToolSettings::new, ErosionToolSettings.class, Preferences::new, Preferences.class), Strings.text("build.tools.impl.erosion.erosion-tool.job-title"));
     }
 
     @Override

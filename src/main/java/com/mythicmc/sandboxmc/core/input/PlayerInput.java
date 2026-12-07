@@ -57,11 +57,6 @@ public final class PlayerInput {
         PlayerInput.gate = gate;
     }
 
-    /** Whether anything is moderating. False means every field is refused. */
-    public static boolean moderated() {
-        return gate != null;
-    }
-
     /**
      * Submit one field's text. Returns true when it must be refused, in which case the player has
      * already been told why and the caller must not store, apply or deliver the value.

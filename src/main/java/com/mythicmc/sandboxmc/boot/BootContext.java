@@ -52,7 +52,6 @@ final class BootContext {
 
     // SessionModule
     PlayerProfiles profiles;
-    com.mythicmc.sandboxmc.session.WelcomeStore welcome;
     // Owned by the plot boundary; here so autosave/shutdown can flush it.
     PlotInventories plotInventories;
     Skins skins;

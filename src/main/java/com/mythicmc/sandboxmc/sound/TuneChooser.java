@@ -1,18 +1,19 @@
 package com.mythicmc.sandboxmc.sound;
 
-import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.SandboxServices;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
-import com.mythicmc.sandboxmc.core.gui.util.Lore;
-import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.core.gui.layout.ChestLayouts;
+import com.mythicmc.sandboxmc.core.gui.pagination.MenuPagination;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
+import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.engine.ActionInstance;
 import com.mythicmc.sandboxmc.engine.preset.PresetLibrary;
 import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.permission.Capability;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.text.Strings;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.Material;
 
@@ -26,9 +27,7 @@ import java.util.function.Consumer;
  */
 public final class TuneChooser extends ChestMenu {
 
-    private static final int SLOT_SAVED = 11;
-    private static final int SLOT_STARTERS = 13;
-    private static final int SLOT_CREATE = 15;
+    private static final String KEYS = "sound.tune-chooser";
 
     private final House house;
     private final Tune current;
@@ -36,20 +35,31 @@ public final class TuneChooser extends ChestMenu {
     private final Consumer<Tune> onChosen;
     private final Consumer<Player> back;
 
-    private TuneChooser(House house, Tune current, List<TuneEntry> saved,
-                        Consumer<Tune> onChosen, Consumer<Player> back) {
-        super(Strings.text("sound.tune-chooser.title"), ChestSize.FOUR);
+    private TuneChooser(House house, Tune current, List<TuneEntry> saved, Consumer<Tune> onChosen, Consumer<Player> back) {
+        super(Strings.text(KEYS + ".title"), ChestSize.FOUR);
         this.house = house;
         this.current = current;
         this.saved = saved;
         this.onChosen = onChosen;
         this.back = back;
-        setTitleFunction(player -> MiniText.mm(Strings.text(player, "sound.tune-chooser.title")));
+        setTitleFunction(player -> MiniText.mm(text(player, "title")));
     }
 
-    public static void open(Player player, House house, Tune current,
-                            Consumer<Tune> onChosen, Consumer<Player> back) {
-        new TuneChooser(house, current, savedEntries(player, house), onChosen, back).display(player);
+    public static void open(Player player, House house, Tune current, Consumer<Tune> onChosen, Consumer<Player> back) {
+        List<TuneEntry> saved = new ArrayList<>();
+        for (PresetLibrary library : SandboxServices.presets().librariesFor(player, house)) {
+            for (String name : library.names()) {
+                List<ActionInstance> body = library.get(name);
+                if (TuneActions.isTunePreset(body)) {
+                    saved.add(new TuneEntry(name, TuneActions.fromAction(body.getFirst())));
+                }
+            }
+        }
+        new TuneChooser(house, current, saved, onChosen, back).display(player);
+    }
+
+    private static String text(Player player, String key, Object... args) {
+        return Strings.text(player, KEYS + "." + key, args);
     }
 
     private void reopen(Player player) {
@@ -58,61 +68,61 @@ public final class TuneChooser extends ChestMenu {
 
     @Override
     protected void registerButtons() {
-        reg(SLOT_SAVED, new TunesMenu.ViewerButton(player -> {
-            Lore lore = new Lore();
-            lore.add(Strings.text(player, "sound.tune-chooser.saved.description"));
-            lore.addEmpty();
-            lore.add(Strings.text(player, "sound.tune-chooser.saved.count", "count", saved.size()));
-            lore.addEmpty();
-            lore.add("<cta>" + Strings.text(player, "sound.tune-chooser.saved.cta"));
-            return MenuStack.of(Material.CHEST, MiniText.mm("<#5AD6F0>" + Strings.text(player, "sound.tune-chooser.saved.title")), lore);
-        }, this::openSaved));
-
-        reg(SLOT_STARTERS, new TunesMenu.ViewerButton(player -> {
-            Lore lore = new Lore().add(Strings.text(player, "sound.tune-chooser.starters.description"));
-            lore.addEmpty();
-            lore.add("<cta>" + Strings.text(player, "sound.tune-chooser.starters.cta"));
-            return MenuStack.of(Material.MUSIC_DISC_CAT, MiniText.mm("<#B06BFF>" + Strings.text(player, "sound.tune-chooser.starters.title")), lore);
-        }, this::openStarters));
-
-        reg(SLOT_CREATE, new TunesMenu.ViewerButton(player -> {
-            Lore lore = new Lore().wrap(Strings.text(player, "sound.tune-chooser.create.description"));
-            lore.addEmpty();
-            lore.add("<cta>" + Strings.text(player, "sound.tune-chooser.create.cta"));
-            return MenuStack.of(Material.NOTE_BLOCK, MiniText.mm("<#3DDC84>" + Strings.text(player, "sound.tune-chooser.create.title")), lore);
-        }, this::createNew));
-
-        reg(size.bottomCenter() - 1, SoundUi.back("Back", back));
+        reg(11, SoundUi.button(p -> SoundUi.item(Material.CHEST, "<#5AD6F0>", text(p, "saved.title"), new Lore()
+                .add(text(p, "saved.description")).addEmpty()
+                .add(text(p, "saved.count", "count", saved.size())).addEmpty()
+                .add("<cta>" + text(p, "saved.cta"))), p -> new Picker(text(p, "saved.title"), saved, onChosen, this::reopen).display(p)));
+        reg(13, SoundUi.button(p -> SoundUi.item(Material.MUSIC_DISC_CAT, "<#B06BFF>", text(p, "starters.title"), new Lore()
+                .add(text(p, "starters.description")).addEmpty()
+                .add("<cta>" + text(p, "starters.cta"))),
+                p -> new Picker(text(p, "starters.title"), SoundCatalog.starters(p), onChosen, this::reopen).display(p)));
+        reg(15, SoundUi.button(p -> SoundUi.item(Material.NOTE_BLOCK, "<#3DDC84>", text(p, "create.title"), new Lore()
+                .wrap(text(p, "create.description")).addEmpty()
+                .add("<cta>" + text(p, "create.cta"))), p -> SoundStudioMenu.openForChooser(p, current, onChosen, this::reopen)));
+        reg(size.bottomCenter() - 1, SoundUi.back("back", back));
         reg(size.bottomCenter(), SoundUi.close());
-    }
-
-    private void openSaved(Player player) {
-        new TunePicker(Strings.text(player, "sound.tune-chooser.saved.title"), saved, onChosen, this::reopen).display(player);
-    }
-
-    private void openStarters(Player player) {
-        new TunePicker(Strings.text(player, "sound.tune-chooser.starters.title"), SoundCatalog.starters(player), onChosen, this::reopen).display(player);
-    }
-
-    private void createNew(Player player) {
-        SoundStudioMenu.openForChooser(player, current, onChosen, this::reopen);
-    }
-
-    private static List<TuneEntry> savedEntries(Player player, House house) {
-        List<TuneEntry> out = new ArrayList<>();
-        for (PresetLibrary library : SandboxServices.presets().librariesFor(player, house)) {
-            for (String name : library.names()) {
-                List<ActionInstance> body = library.get(name);
-                if (TuneActions.isTunePreset(body)) {
-                    out.add(new TuneEntry(name, TuneActions.fromAction(body.get(0))));
-                }
-            }
-        }
-        return out;
     }
 
     @Override
     protected MenuGate gate() {
         return Gates.of(Capability.SCRIPTING);
+    }
+
+    /** A paginated list of pickable tunes: left-click picks a copy, right-click previews. */
+    private static final class Picker extends ChestMenu {
+
+        private final List<TuneEntry> entries;
+        private final Consumer<Tune> onChosen;
+        private final Consumer<Player> back;
+        private final MenuPagination pagination = new MenuPagination(this, ChestLayouts.INSIDE);
+
+        Picker(String title, List<TuneEntry> entries, Consumer<Tune> onChosen, Consumer<Player> back) {
+            super(title);
+            this.entries = entries;
+            this.onChosen = onChosen;
+            this.back = back;
+            setTitleFunction(player -> pagination.titleWithPages(MiniText.mm(title)));
+        }
+
+        @Override
+        protected void registerButtons() {
+            pagination.distribute(entries, (slot, entry) -> SoundUi.button(p -> SoundUi.item(Material.JUKEBOX, "<#4FD6E0>",
+                    entry.name(), new Lore()
+                            .add(Strings.text(p, "sound.tune-picker.details", "count", entry.tune().size(),
+                                    "duration", SoundUi.seconds(entry.tune().durationTicks())))
+                            .addEmpty()
+                            .add(Strings.text(p, "sound.tune-picker.use-cta"))
+                            .add(Strings.text(p, "sound.tune-picker.preview-cta"))), p -> {
+                SoundUi.confirm(p);
+                onChosen.accept(entry.tune().copy());
+            }, p -> TunePlayer.play(p, entry.tune())), this::reg);
+            reg(size.bottomCenter() - 1, SoundUi.back("back", back));
+            reg(size.bottomCenter(), SoundUi.close());
+        }
+
+        @Override
+        protected MenuGate gate() {
+            return Gates.of(Capability.SCRIPTING);
+        }
     }
 }

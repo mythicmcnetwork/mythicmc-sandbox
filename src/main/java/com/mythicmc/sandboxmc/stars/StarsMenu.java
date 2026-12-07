@@ -1,5 +1,7 @@
 package com.mythicmc.sandboxmc.stars;
 
+import java.util.function.Consumer;
+import com.mythicmc.sandboxmc.menu.TileButton;
 import com.mythicmc.sandboxmc.SandboxServices;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
@@ -94,7 +96,7 @@ public final class StarsMenu extends ChestMenu {
             lore.add(Strings.text(player, "stars.stars-menu.donate.amount.cta"));
             ItemStack tile = MenuStack.of(Material.SUNFLOWER,
                     mm("<" + STAR + "><title>" + Strings.text(player, "stars.stars-menu.donate.amount.title", "amount", amount)), lore);
-            reg(start + i, new StarButton(tile, p -> confirmDonate(p, here, amount, sandbox)));
+            reg(start + i, anyClick(tile, p -> confirmDonate(p, here, amount, sandbox)));
         }
     }
 
@@ -147,7 +149,7 @@ public final class StarsMenu extends ChestMenu {
         lore.addEmpty();
         lore.add(Strings.text(player, afford ? "stars.stars-menu.upgrade.cta" : "stars.stars-menu.upgrade.needs-stars"));
         ItemStack tile = MenuStack.of(Material.GRASS_BLOCK, mm("<" + GREEN + "><title>" + Strings.text(player, "stars.stars-menu.upgrade.name")), lore);
-        reg(21, new StarButton(tile, p -> {
+        reg(21, anyClick(tile, p -> {
             if (here.settings().starBank() < cost) {
                 Msg.cant(p, Strings.text(p, "stars.stars-menu.upgrade.not-enough", "cost", cost));
                 return;
@@ -176,7 +178,7 @@ public final class StarsMenu extends ChestMenu {
         lore.add(Strings.text(player, afford ? "stars.stars-menu.feature.cta" : "stars.stars-menu.feature.needs-stars"));
         ItemStack tile = MenuStack.of(Material.NETHER_STAR,
                 mm("<" + STAR + "><title>" + Strings.text(player, featured ? "stars.stars-menu.feature.extend" : "stars.stars-menu.feature.name")), lore);
-        reg(23, new StarButton(tile, p -> {
+        reg(23, anyClick(tile, p -> {
             if (stars.balanceOf(p.getUuid()) < cost) {
                 Msg.cant(p, Strings.text(p, "stars.stars-menu.feature.not-enough", "cost", cost));
                 return;
@@ -239,5 +241,10 @@ public final class StarsMenu extends ChestMenu {
     @Override
     protected MenuGate gate() {
         return MenuGate.open("a guest donates their own stars to the sandbox they are visiting");
+    }
+
+    /** A tile that runs {@code action} on any click, left or right. */
+    private static TileButton anyClick(ItemStack item, Consumer<Player> action) {
+        return new TileButton(item, action, action);
     }
 }

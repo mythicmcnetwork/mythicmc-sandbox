@@ -3,11 +3,18 @@ package com.mythicmc.sandboxmc.engine.expr;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static java.util.Map.entry;
 
 /**
  * Precedence, lowest to highest: ||, &&, equality, comparison, + -, * /, unary - !, primary. The words
- * and/or/not are accepted too.
+ * and/or/not are accepted too. There is no % modulo operator because % always opens a placeholder; use mod(a, b).
  */
 final class Parser {
 
@@ -15,113 +22,131 @@ final class Parser {
         Value eval(ExprEval.Resolver r);
     }
 
-    private final List<Lexer.Token> toks;
+    private enum Kind { NUMBER, STRING, PLACEHOLDER, IDENT, OP, EOF }
+
+    private record Token(Kind kind, String text) { }
+
+    private interface Binary {
+        Value apply(Node left, Node right, ExprEval.Resolver r);
+    }
+
+    /** Group 1 is whitespace; the kind of every other group is BY_GROUP[group]. */
+    private static final Pattern TOKEN = Pattern.compile("(\\p{javaWhitespace}+)"
+            + "|(\\p{Nd}+(?:\\.\\p{Nd}*)?|\\.\\p{Nd}+)|\"([^\"]*)\"|'([^']*)'|(%[^%]*%)"
+            + "|([\\p{L}_][\\p{L}\\p{Nd}_]*)|(&&|\\|\\||==|!=|<=|>=|[-+*/<>!(),])");
+    private static final Kind[] BY_GROUP = {null, null, Kind.NUMBER, Kind.STRING, Kind.STRING, Kind.PLACEHOLDER,
+            Kind.IDENT, Kind.OP};
+
+    /** One map per precedence level, lowest first; keys are operator symbols or lower-case keywords. */
+    private static final List<Map<String, Binary>> LEVELS = List.of(
+            Map.of("||", Parser::or, "or", Parser::or),
+            Map.of("&&", Parser::and, "and", Parser::and),
+            Map.of("==", compare("=="), "!=", compare("!=")),
+            Map.of("<", compare("<"), "<=", compare("<="), ">", compare(">"), ">=", compare(">=")),
+            Map.of("+", Parser::plus, "-", (l, rt, r) -> Value.of(l.eval(r).asNumber() - rt.eval(r).asNumber())),
+            Map.of("*", (l, rt, r) -> Value.of(l.eval(r).asNumber() * rt.eval(r).asNumber()), "/", (l, rt, r) -> {
+                double d = rt.eval(r).asNumber();
+                return Value.of(d == 0 ? 0 : l.eval(r).asNumber() / d);
+            }));
+
+    private record Fn(int arity, Function<List<Node>, Node> build) { }
+
+    private static final Map<String, Fn> FUNCTIONS = Map.ofEntries(
+            numeric("abs", 1, x -> Math.abs(x[0])),
+            numeric("floor", 1, x -> Math.floor(x[0])),
+            numeric("ceil", 1, x -> Math.ceil(x[0])),
+            numeric("round", 1, x -> Math.round(x[0])),
+            numeric("sqrt", 1, x -> Math.sqrt(x[0])),
+            numeric("min", 2, x -> Math.min(x[0], x[1])),
+            numeric("max", 2, x -> Math.max(x[0], x[1])),
+            numeric("pow", 2, x -> Math.pow(x[0], x[1])),
+            numeric("mod", 2, x -> x[1] == 0 ? 0 : x[0] % x[1]),
+            numeric("clamp", 3, x -> Math.max(x[1], Math.min(x[2], x[0]))),
+            numeric("rand", 2, x -> Math.min(x[0], x[1]) + ThreadLocalRandom.current().nextDouble() * Math.abs(x[1] - x[0])),
+            numeric("randint", 2, x -> {
+                long a = (long) Math.floor(x[0]);
+                long b = (long) Math.floor(x[1]);
+                long lo = Math.min(a, b);
+                return lo + (long) Math.floor(ThreadLocalRandom.current().nextDouble() * (Math.max(a, b) - lo + 1));
+            }),
+            entry("len", new Fn(1, a -> r -> Value.of(a.get(0).eval(r).asString().length()))),
+            entry("if", new Fn(3, a -> r -> a.get(0).eval(r).asBool() ? a.get(1).eval(r) : a.get(2).eval(r))));
+
+    private static Map.Entry<String, Fn> numeric(String name, int arity, ToDoubleFunction<double[]> body) {
+        return entry(name, new Fn(arity, a -> r -> {
+            double[] x = new double[a.size()];
+            for (int i = 0; i < x.length; i++) {
+                x[i] = a.get(i).eval(r).asNumber();
+            }
+            return Value.of(body.applyAsDouble(x));
+        }));
+    }
+
+    private final List<Token> toks;
     private int p;
 
-    Parser(List<Lexer.Token> toks) {
-        this.toks = toks;
+    Parser(String source) {
+        this.toks = tokenize(source);
+    }
+
+    private static List<Token> tokenize(String s) {
+        List<Token> out = new ArrayList<>();
+        Matcher m = TOKEN.matcher(s);
+        for (int i = 0; i < s.length(); i = m.end()) {
+            if (!m.region(i, s.length()).lookingAt()) {
+                char c = s.charAt(i);
+                throw new ExprException(c == '"' || c == '\'' ? "Unterminated string literal"
+                        : c == '%' ? "Unterminated %placeholder%" : "Unexpected character '" + c + "'");
+            }
+            for (int g = 2; g < BY_GROUP.length; g++) {
+                if (m.group(g) != null) {
+                    out.add(new Token(BY_GROUP[g], m.group(g)));
+                    break;
+                }
+            }
+        }
+        out.add(new Token(Kind.EOF, ""));
+        return out;
     }
 
     Node parse() {
-        Node n = or();
-        if (peek().type() != Lexer.Type.EOF) {
+        Node n = binary(0);
+        if (peek().kind() != Kind.EOF) {
             throw new ExprException("Unexpected '" + peek().text() + "'");
         }
         return n;
     }
 
-    private Node or() {
-        Node left = and();
-        while (isOp("||") || isKeyword("or")) {
-            next();
-            Node right = and();
+    private Node binary(int level) {
+        if (level == LEVELS.size()) {
+            return unary();
+        }
+        Node left = binary(level + 1);
+        for (Binary op = operator(level); op != null; op = operator(level)) {
+            p++;
+            Binary o = op;
             Node l = left;
-            left = r -> Value.of(l.eval(r).asBool() || right.eval(r).asBool());
+            Node right = binary(level + 1);
+            left = r -> o.apply(l, right, r);
         }
         return left;
     }
 
-    private Node and() {
-        Node left = equality();
-        while (isOp("&&") || isKeyword("and")) {
-            next();
-            Node right = equality();
-            Node l = left;
-            left = r -> Value.of(l.eval(r).asBool() && right.eval(r).asBool());
-        }
-        return left;
-    }
-
-    private Node equality() {
-        Node left = comparison();
-        while (isOp("==") || isOp("!=")) {
-            String op = next().text();
-            Node right = comparison();
-            Node l = left;
-            left = r -> Value.of(compare(l.eval(r), right.eval(r), op));
-        }
-        return left;
-    }
-
-    private Node comparison() {
-        Node left = additive();
-        while (isOp("<") || isOp("<=") || isOp(">") || isOp(">=")) {
-            String op = next().text();
-            Node right = additive();
-            Node l = left;
-            left = r -> Value.of(compare(l.eval(r), right.eval(r), op));
-        }
-        return left;
-    }
-
-    private Node additive() {
-        Node left = multiplicative();
-        while (isOp("+") || isOp("-")) {
-            String op = next().text();
-            Node right = multiplicative();
-            Node l = left;
-            if (op.equals("+")) {
-                // Numeric add when both read as numbers, else string concatenation.
-                left = r -> {
-                    Value a = l.eval(r);
-                    Value b = right.eval(r);
-                    return (a.numeric() && b.numeric())
-                            ? Value.of(a.asNumber() + b.asNumber())
-                            : Value.of(a.asString() + b.asString());
-                };
-            } else {
-                left = r -> Value.of(l.eval(r).asNumber() - right.eval(r).asNumber());
-            }
-        }
-        return left;
-    }
-
-    private Node multiplicative() {
-        Node left = unary();
-        while (isOp("*") || isOp("/")) {
-            String op = next().text();
-            Node right = unary();
-            Node l = left;
-            if (op.equals("*")) {
-                left = r -> Value.of(l.eval(r).asNumber() * right.eval(r).asNumber());
-            } else {
-                left = r -> {
-                    double d = right.eval(r).asNumber();
-                    return Value.of(d == 0 ? 0 : l.eval(r).asNumber() / d);
-                };
-            }
-        }
-        return left;
+    /** The operator at the cursor if it belongs to this level; keywords only match as words. */
+    private Binary operator(int level) {
+        Token t = peek();
+        boolean word = t.kind() == Kind.IDENT;
+        return word || t.kind() == Kind.OP ? LEVELS.get(level).get(word ? t.text().toLowerCase(Locale.ROOT) : t.text()) : null;
     }
 
     private Node unary() {
         if (isOp("-")) {
-            next();
+            p++;
             Node n = unary();
             return r -> Value.of(-n.eval(r).asNumber());
         }
-        if (isOp("!") || isKeyword("not")) {
-            next();
+        if (isOp("!") || peek().kind() == Kind.IDENT && peek().text().equalsIgnoreCase("not")) {
+            p++;
             Node n = unary();
             return r -> Value.of(!n.eval(r).asBool());
         }
@@ -129,163 +154,105 @@ final class Parser {
     }
 
     private Node primary() {
-        Lexer.Token t = peek();
-        switch (t.type()) {
+        Token t = toks.get(p++);
+        return switch (t.kind()) {
             case NUMBER -> {
-                next();
-                double v = t.num();
-                return r -> Value.of(v);
+                Value v = Value.of(Double.parseDouble(t.text()));
+                yield r -> v;
             }
-            case STRING -> {
-                next();
-                String v = t.text();
-                return r -> Value.of(v);
+            case STRING -> r -> Value.of(t.text());
+            case PLACEHOLDER -> r -> Value.of(r.resolve(t.text()));
+            case IDENT -> ident(t.text());
+            case OP -> {
+                if (!t.text().equals("(")) {
+                    throw new ExprException("Unexpected '" + t.text() + "'");
+                }
+                Node n = binary(0);
+                expect(")");
+                yield n;
             }
-            case PLACEHOLDER -> {
-                next();
-                String token = t.text();
-                return r -> Value.of(r.resolve(token));
-            }
-            case LPAREN -> {
-                next();
-                Node n = or();
-                expect(Lexer.Type.RPAREN);
-                return n;
-            }
-            case IDENT -> {
-                return ident();
-            }
-            default -> throw new ExprException("Unexpected '" + t.text() + "'");
-        }
-    }
-
-    private Node ident() {
-        Lexer.Token t = next();
-        String name = t.text();
-        if (name.equalsIgnoreCase("true")) {
-            return r -> Value.of(true);
-        }
-        if (name.equalsIgnoreCase("false")) {
-            return r -> Value.of(false);
-        }
-        if (peek().type() == Lexer.Type.LPAREN) {
-            return call(name);
-        }
-        // A bare word is a string literal, so `%weather% == clear` works unquoted.
-        return r -> Value.of(name);
-    }
-
-    private Node call(String name) {
-        expect(Lexer.Type.LPAREN);
-        List<Node> args = new ArrayList<>();
-        if (peek().type() != Lexer.Type.RPAREN) {
-            args.add(or());
-            while (peek().type() == Lexer.Type.COMMA) {
-                next();
-                args.add(or());
-            }
-        }
-        expect(Lexer.Type.RPAREN);
-        return func(name.toLowerCase(Locale.ROOT), args);
-    }
-
-    private Node func(String name, List<Node> a) {
-        switch (name) {
-            case "abs" -> { arity(name, a, 1); return r -> Value.of(Math.abs(a.get(0).eval(r).asNumber())); }
-            case "floor" -> { arity(name, a, 1); return r -> Value.of(Math.floor(a.get(0).eval(r).asNumber())); }
-            case "ceil" -> { arity(name, a, 1); return r -> Value.of(Math.ceil(a.get(0).eval(r).asNumber())); }
-            case "round" -> { arity(name, a, 1); return r -> Value.of((double) Math.round(a.get(0).eval(r).asNumber())); }
-            case "sqrt" -> { arity(name, a, 1); return r -> Value.of(Math.sqrt(a.get(0).eval(r).asNumber())); }
-            case "len" -> { arity(name, a, 1); return r -> Value.of(a.get(0).eval(r).asString().length()); }
-            case "min" -> { arity(name, a, 2); return r -> Value.of(Math.min(a.get(0).eval(r).asNumber(), a.get(1).eval(r).asNumber())); }
-            case "max" -> { arity(name, a, 2); return r -> Value.of(Math.max(a.get(0).eval(r).asNumber(), a.get(1).eval(r).asNumber())); }
-            case "pow" -> { arity(name, a, 2); return r -> Value.of(Math.pow(a.get(0).eval(r).asNumber(), a.get(1).eval(r).asNumber())); }
-            case "mod" -> {
-                arity(name, a, 2);
-                return r -> {
-                    double d = a.get(1).eval(r).asNumber();
-                    return Value.of(d == 0 ? 0 : a.get(0).eval(r).asNumber() % d);
-                };
-            }
-            case "clamp" -> {
-                arity(name, a, 3);
-                return r -> {
-                    double v = a.get(0).eval(r).asNumber();
-                    double lo = a.get(1).eval(r).asNumber();
-                    double hi = a.get(2).eval(r).asNumber();
-                    return Value.of(Math.max(lo, Math.min(hi, v)));
-                };
-            }
-            case "rand" -> {
-                arity(name, a, 2);
-                return r -> {
-                    double lo = a.get(0).eval(r).asNumber();
-                    double hi = a.get(1).eval(r).asNumber();
-                    if (hi < lo) { double t = lo; lo = hi; hi = t; }
-                    return Value.of(lo + ThreadLocalRandom.current().nextDouble() * (hi - lo));
-                };
-            }
-            case "randint" -> {
-                arity(name, a, 2);
-                return r -> {
-                    long lo = (long) Math.floor(a.get(0).eval(r).asNumber());
-                    long hi = (long) Math.floor(a.get(1).eval(r).asNumber());
-                    if (hi < lo) { long t = lo; lo = hi; hi = t; }
-                    return Value.of((double) (lo + (long) Math.floor(ThreadLocalRandom.current().nextDouble() * (hi - lo + 1))));
-                };
-            }
-            case "if" -> {
-                arity(name, a, 3);
-                return r -> a.get(0).eval(r).asBool() ? a.get(1).eval(r) : a.get(2).eval(r);
-            }
-            default -> throw new ExprException("Unknown function '" + name + "'");
-        }
-    }
-
-    private static boolean compare(Value a, Value b, String op) {
-        boolean numeric = a.numeric() && b.numeric();
-        int cmp = numeric ? Double.compare(a.asNumber(), b.asNumber())
-                : a.asString().compareToIgnoreCase(b.asString());
-        boolean eq = numeric ? Math.abs(a.asNumber() - b.asNumber()) < 1.0e-9 : cmp == 0;
-        return switch (op) {
-            case "==" -> eq;
-            case "!=" -> !eq;
-            case ">" -> cmp > 0;
-            case ">=" -> cmp >= 0;
-            case "<" -> cmp < 0;
-            case "<=" -> cmp <= 0;
-            default -> false;
+            case EOF -> throw new ExprException("Unexpected ''");
         };
     }
 
-    private static void arity(String name, List<Node> args, int n) {
-        if (args.size() != n) {
-            throw new ExprException(name + "() takes " + n + " argument" + (n == 1 ? "" : "s")
-                    + ", got " + args.size());
+    /** true/false, a function call, or else a bare word as a string, so `%weather% == clear` works unquoted. */
+    private Node ident(String name) {
+        if (name.equalsIgnoreCase("true") || name.equalsIgnoreCase("false")) {
+            Value v = Value.of(name.equalsIgnoreCase("true"));
+            return r -> v;
         }
+        if (!isOp("(")) {
+            return r -> Value.of(name);
+        }
+        p++;
+        List<Node> args = new ArrayList<>();
+        while (!isOp(")") && (args.isEmpty() || isOp(","))) {
+            if (!args.isEmpty()) {
+                p++;
+            }
+            args.add(binary(0));
+        }
+        expect(")");
+        return call(name.toLowerCase(Locale.ROOT), args);
     }
 
-    private Lexer.Token peek() {
+    private static Node call(String name, List<Node> a) {
+        Fn fn = FUNCTIONS.get(name);
+        if (fn == null) {
+            throw new ExprException("Unknown function '" + name + "'");
+        }
+        if (a.size() != fn.arity()) {
+            throw new ExprException(name + "() takes " + fn.arity() + " argument" + (fn.arity() == 1 ? "" : "s")
+                    + ", got " + a.size());
+        }
+        return fn.build().apply(a);
+    }
+
+    private static Value or(Node l, Node rt, ExprEval.Resolver r) {
+        return Value.of(l.eval(r).asBool() || rt.eval(r).asBool());
+    }
+
+    private static Value and(Node l, Node rt, ExprEval.Resolver r) {
+        return Value.of(l.eval(r).asBool() && rt.eval(r).asBool());
+    }
+
+    /** Numeric add when both read as numbers, else string concatenation. */
+    private static Value plus(Node l, Node rt, ExprEval.Resolver r) {
+        Value a = l.eval(r);
+        Value b = rt.eval(r);
+        return a.numeric() && b.numeric() ? Value.of(a.asNumber() + b.asNumber()) : Value.of(a.asString() + b.asString());
+    }
+
+    /** Numbers compare with a tiny epsilon for equality; anything else compares as case-insensitive text. */
+    private static Binary compare(String op) {
+        return (l, rt, r) -> {
+            Value a = l.eval(r);
+            Value b = rt.eval(r);
+            boolean numeric = a.numeric() && b.numeric();
+            int cmp = numeric ? Double.compare(a.asNumber(), b.asNumber()) : a.asString().compareToIgnoreCase(b.asString());
+            boolean eq = numeric ? Math.abs(a.asNumber() - b.asNumber()) < 1.0e-9 : cmp == 0;
+            return Value.of(switch (op) {
+                case "==" -> eq;
+                case "!=" -> !eq;
+                case ">" -> cmp > 0;
+                case ">=" -> cmp >= 0;
+                case "<" -> cmp < 0;
+                default -> cmp <= 0;
+            });
+        };
+    }
+
+    private Token peek() {
         return toks.get(p);
     }
 
-    private Lexer.Token next() {
-        return toks.get(p++);
-    }
-
     private boolean isOp(String sym) {
-        Lexer.Token t = peek();
-        return t.type() == Lexer.Type.OP && t.text().equals(sym);
+        return peek().kind() == Kind.OP && peek().text().equals(sym);
     }
 
-    private boolean isKeyword(String word) {
-        Lexer.Token t = peek();
-        return t.type() == Lexer.Type.IDENT && t.text().equalsIgnoreCase(word);
-    }
-
-    private void expect(Lexer.Type type) {
-        if (peek().type() != type) {
-            throw new ExprException("Expected " + type + " but got '" + peek().text() + "'");
+    private void expect(String sym) {
+        if (!isOp(sym)) {
+            throw new ExprException("Expected '" + sym + "' but got '" + peek().text() + "'");
         }
         p++;
     }

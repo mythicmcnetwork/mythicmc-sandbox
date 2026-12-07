@@ -5,7 +5,6 @@ import com.mythicmc.sandboxmc.text.Strings;
 import com.mythicmc.sandboxmc.menu.ItemBuilder;
 import com.mythicmc.sandboxmc.menu.PaginatedMenu;
 import com.mythicmc.sandboxmc.menu.Style;
-import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.worldgen.gen.GeneratorStore;
@@ -18,14 +17,12 @@ import java.util.ArrayList;
 
 public final class GeneratorWorldsMenu extends PaginatedMenu<WorldInstance> {
 
-    private static final int ROWS = 6;
-
     private final GeneratorStore store;
     private final WorldStore worlds;
     private final String genId;
 
     public GeneratorWorldsMenu(GeneratorStore store, WorldStore worlds, String genId, int page) {
-        super(ROWS, Style.TITLE + Style.smallCaps(Strings.text("worldgen.generator-worlds-menu.title")),
+        super(6, Style.TITLE + Style.smallCaps(Strings.text("worldgen.generator-worlds-menu.title")),
                 new ArrayList<>(worlds.worldsOfGenerator(genId)), page);
         this.store = store;
         this.worlds = worlds;
@@ -63,13 +60,14 @@ public final class GeneratorWorldsMenu extends PaginatedMenu<WorldInstance> {
                             Style.LORE + Strings.text("worldgen.generator-worlds-menu.create-world"))
                     .build());
         }
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text("worldgen.generator-worlds-menu.back"))).build(),
-                p -> { Sounds.click(p); new GeneratorMenu(store, worlds, genId).open(p); });
+        setBack(GeneratorEditorMenu.backItem(Strings.text("worldgen.generator-worlds-menu.back")), p -> {
+            Sounds.click(p);
+            new GeneratorMenu(store, worlds, genId).open(p);
+        });
     }
 
     @Override
     protected MenuGate gate() {
-        return MenuGate.custom(Strings.text("worldgen.generator-worlds-menu.gate"), AdminMode::isActive);
+        return GeneratorEditorMenu.STAFF;
     }
 }

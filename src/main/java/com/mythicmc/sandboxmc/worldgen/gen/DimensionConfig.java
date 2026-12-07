@@ -20,44 +20,7 @@ public final class DimensionConfig {
     public String skybox = "OVERWORLD";
     public Map<String, EnvAttrValue> attributes = new LinkedHashMap<>();
 
-    public DimensionConfig() {
-    }
-
     public int maxY() {
         return minY + height;
-    }
-
-    public DimensionConfig copy() {
-        DimensionConfig d = new DimensionConfig();
-        d.minY = minY;
-        d.height = height;
-        d.logicalHeight = logicalHeight;
-        d.coordinateScale = coordinateScale;
-        d.skylight = skylight;
-        d.ceiling = ceiling;
-        d.ambientLight = ambientLight;
-        d.monsterSpawnLightLevel = monsterSpawnLightLevel;
-        d.infiniburn = infiniburn;
-        d.fixedTime = fixedTime;
-        d.fixedTimeTicks = fixedTimeTicks;
-        d.skybox = skybox;
-        if (attributes != null) {
-            attributes.forEach((k, v) -> d.attributes.put(k, v == null ? null : v.copy()));
-        }
-        return d;
-    }
-
-    public String token() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(minY).append(',').append(height).append(',').append(logicalHeight).append(',')
-                .append(coordinateScale).append(',').append(skylight).append(',').append(ceiling)
-                .append(',').append(ambientLight).append(',').append(monsterSpawnLightLevel).append(',')
-                .append(infiniburn).append(',').append(fixedTime).append(',').append(fixedTimeTicks)
-                .append(',').append(skybox);
-        if (attributes != null) {
-            attributes.forEach((k, v) -> sb.append('|').append(k).append('=')
-                    .append(v == null ? "null" : v.token()));
-        }
-        return sb.toString();
     }
 }

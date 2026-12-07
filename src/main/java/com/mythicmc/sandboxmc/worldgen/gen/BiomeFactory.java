@@ -23,6 +23,11 @@ public final class BiomeFactory {
      */
     private static final AtomicInteger VERSION = new AtomicInteger();
 
+    /** Exactly the fields the registered biome is built from, hashed into its key. */
+    private record Content(float temperature, float downfall, boolean precipitation, String temperatureModifier,
+                           BiomeStyle style) {
+    }
+
     private BiomeFactory() {
     }
 
@@ -32,20 +37,20 @@ public final class BiomeFactory {
 
     public static Map<String, RegistryKey<Biome>> register(List<CustomBiome> biomes) {
         Map<String, RegistryKey<Biome>> out = new LinkedHashMap<>();
-        if (biomes == null) {
-            return out;
-        }
         for (CustomBiome biome : biomes) {
-            if (biome == null || biome.id == null) {
-                continue;
+            if (biome != null && biome.id != null) {
+                out.put(biome.id, keyFor(biome));
             }
-            out.put(biome.id, keyFor(biome));
         }
         return out;
     }
 
     public static synchronized RegistryKey<Biome> keyFor(CustomBiome biome) {
-        String id = "sandbox:b_" + biome.id + "_" + Integer.toHexString(Hashing.hashString(token(biome)));
+        BiomeStyle style = biome.style == null ? BiomeStyle.vanillaDefault() : biome.style;
+        Content content = new Content(biome.temperature, biome.downfall, biome.precipitation,
+                biome.temperatureModifier, style);
+        String id = "sandbox:b_" + biome.id + "_"
+                + Integer.toHexString(Hashing.hashString(GeneratorDef.JSON.toJson(content)));
         var registry = MinecraftServer.getBiomeRegistry();
         // The biome registry is the dedup source of truth: Minestom forbids registering a key twice, and after a
         // registry rebuild the lookup misses so the biome re-registers into the live registry.
@@ -53,35 +58,15 @@ public final class BiomeFactory {
         if (existing != null) {
             return existing;
         }
-        RegistryKey<Biome> key = registry.register(id, build(biome));
-        VERSION.incrementAndGet(); // every connected client's registry is now one biome out of date
-        return key;
-    }
-
-    private static Biome build(CustomBiome biome) {
         Biome.Builder builder = Biome.builder()
                 .temperature(biome.temperature)
                 .downfall(biome.downfall)
                 .precipitation(biome.precipitation)
-                .temperatureModifier(temperatureModifier(biome.temperatureModifier));
-        EnvAttrs.applyToBiome(builder, biome.style == null ? BiomeStyle.vanillaDefault() : biome.style);
-        return builder.build();
-    }
-
-    private static Biome.TemperatureModifier temperatureModifier(String name) {
-        if (name == null) {
-            return Biome.TemperatureModifier.NONE;
-        }
-        try {
-            return Biome.TemperatureModifier.valueOf(name.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return Biome.TemperatureModifier.NONE;
-        }
-    }
-
-    private static String token(CustomBiome biome) {
-        BiomeStyle style = biome.style == null ? BiomeStyle.vanillaDefault() : biome.style;
-        return biome.temperature + "," + biome.downfall + "," + biome.precipitation + ","
-                + biome.temperatureModifier + "|" + style.token();
+                .temperatureModifier(GenContext.enumOr(Biome.TemperatureModifier.class, biome.temperatureModifier,
+                        Biome.TemperatureModifier.NONE));
+        EnvAttrs.applyToBiome(builder, style);
+        RegistryKey<Biome> key = registry.register(id, builder.build());
+        VERSION.incrementAndGet(); // every connected client's registry is now one biome out of date
+        return key;
     }
 }

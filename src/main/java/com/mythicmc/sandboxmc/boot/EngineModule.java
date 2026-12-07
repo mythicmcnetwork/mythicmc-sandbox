@@ -1,7 +1,6 @@
 package com.mythicmc.sandboxmc.boot;
 
 import com.mythicmc.sandboxmc.SandboxServices;
-import com.mythicmc.sandboxmc.audit.AuditLog;
 import com.mythicmc.sandboxmc.audit.BlockAudit;
 import com.mythicmc.sandboxmc.blocktrigger.BlockTriggerRuntime;
 import com.mythicmc.sandboxmc.blocktrigger.BlockTriggerStore;

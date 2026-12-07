@@ -66,8 +66,6 @@ public final class WelcomeStore {
         return true;
     }
 
-    public boolean hasSeen(UUID player) { return seen.contains(player); }
-
     private synchronized void save() {
         try {
             Files.createDirectories(file.getParent());

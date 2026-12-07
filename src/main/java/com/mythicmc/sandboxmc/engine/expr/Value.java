@@ -1,79 +1,64 @@
 package com.mythicmc.sandboxmc.engine.expr;
 
 /** A number or a string, kept loose so a string placeholder holding digits still behaves numerically. */
-public final class Value {
+sealed interface Value {
 
-    private static final double EPSILON = 1.0e-9;
+    record Num(double value) implements Value { }
 
-    private final Double num;   // non-null => this is a number
-    private final String str;   // used only when num is null
+    record Str(String value) implements Value { }
 
-    private Value(Double num, String str) {
-        this.num = num;
-        this.str = str;
+    double EPSILON = 1.0e-9;
+
+    static Value of(double n) {
+        return new Num(n);
     }
 
-    public static Value of(double n) {
-        return new Value(n, null);
+    static Value of(String s) {
+        return new Str(s == null ? "" : s);
     }
 
-    public static Value of(String s) {
-        return new Value(null, s == null ? "" : s);
+    static Value of(boolean b) {
+        return new Num(b ? 1.0 : 0.0);
     }
 
-    public static Value of(boolean b) {
-        return new Value(b ? 1.0 : 0.0, null);
+    /** The number this reads as, or null for text that is not one. */
+    private Double parsed() {
+        return switch (this) {
+            case Num n -> n.value();
+            case Str s -> {
+                try {
+                    yield Double.parseDouble(s.value().trim());
+                } catch (NumberFormatException e) {
+                    yield null;
+                }
+            }
+        };
     }
 
-    public boolean numeric() {
-        if (num != null) {
-            return true;
-        }
-        try {
-            Double.parseDouble(str.trim());
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
+    default boolean numeric() {
+        return parsed() != null;
     }
 
-    public double asNumber() {
-        if (num != null) {
-            return num;
-        }
-        try {
-            return Double.parseDouble(str.trim());
-        } catch (NumberFormatException e) {
-            return 0.0;
-        }
+    default double asNumber() {
+        Double d = parsed();
+        return d == null ? 0.0 : d;
     }
 
-    public String asString() {
-        if (num == null) {
-            return str;
-        }
-        double d = num;
-        if (!Double.isInfinite(d) && !Double.isNaN(d) && d == Math.rint(d)) {
-            return Long.toString((long) d);
-        }
-        return Double.toString(d);
+    default String asString() {
+        return switch (this) {
+            case Str s -> s.value();
+            case Num(double d) when !Double.isInfinite(d) && d == Math.rint(d) -> Long.toString((long) d);
+            case Num n -> Double.toString(n.value());
+        };
     }
 
-    public boolean asBool() {
-        if (num != null) {
-            return Math.abs(num) > EPSILON;
-        }
-        String s = str.trim();
-        if (s.equalsIgnoreCase("true")) {
-            return true;
-        }
-        if (s.equalsIgnoreCase("false") || s.isEmpty()) {
-            return false;
-        }
-        try {
-            return Math.abs(Double.parseDouble(s)) > EPSILON;
-        } catch (NumberFormatException e) {
-            return true; // a non-empty, non-"false" string is truthy
-        }
+    /** Text is true unless it is empty, "false" or a number that is zero. */
+    default boolean asBool() {
+        Double d = parsed();
+        return switch (this) {
+            case Num n -> Math.abs(n.value()) > EPSILON;
+            case Str s -> !s.value().isBlank() && !s.value().trim().equalsIgnoreCase("false")
+                    && (d == null || Math.abs(d) > EPSILON);
+        };
     }
 }

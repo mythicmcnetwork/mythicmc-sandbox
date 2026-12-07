@@ -4,7 +4,6 @@ import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
 
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * An imperative {@link Menu} for complex screens that don't fit the subclass model: pass a
@@ -24,19 +23,6 @@ import java.util.function.Function;
  */
 public final class BuiltMenu extends Menu {
 
-    /** What a build runs inside, so a timed refresh reads in the viewer's language like the first draw. */
-    @FunctionalInterface
-    public interface Scope extends AutoCloseable {
-        @Override void close();
-    }
-
-    private static volatile Function<Player, Scope> scope = viewer -> () -> { };
-
-    /** Set once at boot when strings resolve per viewer. Nothing sets it today, so the scope is a no-op. */
-    public static void renderScope(Function<Player, Scope> scope) {
-        BuiltMenu.scope = scope;
-    }
-
     private final Consumer<BuiltMenu> builder;
 
     public BuiltMenu(Player viewer, String title, int rows, Consumer<BuiltMenu> builder) {
@@ -46,9 +32,7 @@ public final class BuiltMenu extends Menu {
 
     @Override
     protected void build() {
-        try (Scope ignored = scope.apply(viewer)) {
-            builder.accept(this);
-        }
+        builder.accept(this);
     }
 
     /** Place an item with a click handler. Exposes the protected {@link Menu#set}. */

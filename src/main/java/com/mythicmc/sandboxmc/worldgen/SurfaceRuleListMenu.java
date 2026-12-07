@@ -1,14 +1,12 @@
 package com.mythicmc.sandboxmc.worldgen;
 
 import com.mythicmc.sandboxmc.text.Msg;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.text.Strings;
 
 import com.mythicmc.sandboxmc.menu.ConfirmMenu;
 import com.mythicmc.sandboxmc.menu.ItemBuilder;
 import com.mythicmc.sandboxmc.menu.PaginatedMenu;
 import com.mythicmc.sandboxmc.menu.Style;
-import com.mythicmc.sandboxmc.permission.AdminMode;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.worldgen.gen.GeneratorDef;
@@ -22,14 +20,12 @@ import java.util.ArrayList;
 
 public final class SurfaceRuleListMenu extends PaginatedMenu<SurfaceRule> {
 
-    private static final int ROWS = 6;
-
     private final GeneratorStore store;
     private final WorldStore worlds;
     private final String genId;
 
     public SurfaceRuleListMenu(GeneratorStore store, WorldStore worlds, String genId, int page) {
-        super(ROWS, Style.TITLE + Style.smallCaps(Strings.text("worldgen.surface-rule-list-menu.title")),
+        super(6, Style.TITLE + Style.smallCaps(Strings.text("worldgen.surface-rule-list-menu.title")),
                 new ArrayList<>(store.get(genId).surface.rules), page);
         this.store = store;
         this.worlds = worlds;
@@ -96,9 +92,10 @@ public final class SurfaceRuleListMenu extends PaginatedMenu<SurfaceRule> {
                             Style.CTA + Style.smallCaps(Strings.text("worldgen.surface-rule-list-menu.add-cta")))
                     .build(), this::addRule);
         }
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text("worldgen.surface-rule-list-menu.back"))).build(),
-                p -> { Sounds.click(p); new SurfaceRulesMenu(store, worlds, genId).open(p); });
+        setBack(GeneratorEditorMenu.backItem(Strings.text("worldgen.surface-rule-list-menu.back")), p -> {
+            Sounds.click(p);
+            new SurfaceRulesMenu(store, worlds, genId).open(p);
+        });
     }
 
     private void addRule(Player player) {
@@ -115,6 +112,6 @@ public final class SurfaceRuleListMenu extends PaginatedMenu<SurfaceRule> {
 
     @Override
     protected MenuGate gate() {
-        return MenuGate.custom("worldgen authoring is staff only, matching /worlds and /generators", AdminMode::isActive);
+        return GeneratorEditorMenu.STAFF;
     }
 }

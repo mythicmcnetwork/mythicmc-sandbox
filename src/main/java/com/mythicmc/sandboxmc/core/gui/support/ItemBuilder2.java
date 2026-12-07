@@ -124,16 +124,6 @@ public final class ItemBuilder2 {
         return this;
     }
 
-    /**
-     * Opt back out of {@link #hideFlags()}, for the rare tile whose job is to show a real item as the
-     * player would see it in their hand - an item editor's preview, an enchanting screen - where the
-     * attribute and enchantment lines are the information, not the clutter.
-     */
-    public ItemBuilder2 keepVanillaTooltip() {
-        this.hideVanillaTooltip = false;
-        return this;
-    }
-
     public <T> ItemBuilder2 tag(Tag<T> tag, T value) {
         item = current().withTag(tag, value);
         return this;

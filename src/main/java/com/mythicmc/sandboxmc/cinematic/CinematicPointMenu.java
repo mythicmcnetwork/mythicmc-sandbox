@@ -1,18 +1,18 @@
 package com.mythicmc.sandboxmc.cinematic;
 
-import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.audit.AuditAction;
 import com.mythicmc.sandboxmc.audit.AuditLog;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.signui.SignUX;
+import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
 import com.mythicmc.sandboxmc.engine.editor.MenuButton;
 import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.permission.Capability;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.text.Strings;
@@ -26,9 +26,7 @@ import java.util.function.Consumer;
 /** One point of a cinematic. Points are immutable records, so edits replace the entry at this index. */
 public final class CinematicPointMenu extends ChestMenu {
 
-    private static final String TIME = "#f5a05c";
-    private static final String MOVE = "#56b6ff";
-    private static final String GOTO = "#4ec9b0";
+    private static final String KEYS = "cinematic.cinematic-point-menu.";
 
     private final CinematicStore store;
     private final House house;
@@ -37,7 +35,7 @@ public final class CinematicPointMenu extends ChestMenu {
     private final Consumer<Player> back;
 
     public CinematicPointMenu(CinematicStore store, House house, String name, int index, Consumer<Player> back) {
-        super(Strings.text("cinematic.cinematic-point-menu.menu-title", "n", index + 1), ChestSize.FIVE);
+        super(Strings.text(KEYS + "menu-title", "n", index + 1), ChestSize.FIVE);
         this.store = store;
         this.house = house;
         this.name = name;
@@ -62,58 +60,45 @@ public final class CinematicPointMenu extends ChestMenu {
     @Override
     protected void registerButtons() {
         reg(12, new MenuButton(this::renderDuration, (p, c) -> promptDuration(p)));
-        reg(13, new MenuButton(this::renderMoveHere, (p, c) -> moveHere(p)));
-        reg(14, new MenuButton(this::renderGoTo, (p, c) -> goTo(p)));
+        reg(13, new MenuButton(() -> tile(Material.FILLED_MAP, "move-here", "#56b6ff"), (p, c) -> moveHere(p)));
+        reg(14, new MenuButton(() -> tile(Material.ENDER_PEARL, "go-to", "#4ec9b0"), (p, c) -> goTo(p)));
+        reg(size.bottomCenter() - 1, new MenuButton(() -> MenuStack.of(Material.ARROW,
+                MiniText.mm(Strings.text(KEYS + "back.title")), new Lore()), (p, c) -> back.accept(p)));
+        reg(size.bottomCenter(), new MenuButton(() -> MenuStack.of(Material.BARRIER,
+                MiniText.mm(Strings.text(KEYS + "close.title")), new Lore()), (p, c) -> p.closeInventory()));
+    }
 
-        reg(size.bottomCenter() - 1, new MenuButton(this::renderBack, (p, c) -> back.accept(p)));
-        reg(size.bottomCenter(), new MenuButton(this::renderClose, (p, c) -> p.closeInventory()));
+    private static ItemStack tile(Material icon, String key, String color) {
+        return MenuStack.of(icon, MiniText.mm(Strings.text(KEYS + key + ".title", "color", color)),
+                new Lore().wrap(Strings.text(KEYS + key + ".description")).addEmpty().add(Strings.text(KEYS + key + ".cta")));
     }
 
     private ItemStack renderDuration() {
-        CinematicPoint point = point();
         Lore lore = new Lore();
         if (isLast()) {
-            for (String line : Strings.lines("cinematic.cinematic-point-menu.duration.last-body")) {
-                lore.add(line);
-            }
-            lore.addEmpty();
-            lore.add(Strings.text("cinematic.cinematic-point-menu.duration.last-cta"));
-            return MenuStack.of(Material.CLOCK, MiniText.mm(Strings.text("cinematic.cinematic-point-menu.duration.title", "color", TIME)), lore);
+            Strings.lines(KEYS + "duration.last-body").forEach(lore::add);
+            lore.addEmpty().add(Strings.text(KEYS + "duration.last-cta"));
+        } else {
+            CinematicPoint point = point();
+            Strings.lines(KEYS + "duration.body", "n", index + 2).forEach(lore::add);
+            lore.addEmpty()
+                    .add(Strings.text(KEYS + "duration.current", "value",
+                            CinematicMenu.prettySeconds(point == null ? 0 : point.travelMs())))
+                    .add(Strings.text(KEYS + "duration.hint"))
+                    .addEmpty()
+                    .add(Strings.text(KEYS + "duration.cta"));
         }
-        for (String line : Strings.lines("cinematic.cinematic-point-menu.duration.body", "n", index + 2)) {
-            lore.add(line);
+        return MenuStack.of(Material.CLOCK, MiniText.mm(Strings.text(KEYS + "duration.title", "color", "#f5a05c")), lore);
+    }
+
+    /** The current point, or null after the fail sound and a step back when it was deleted underneath this menu. */
+    private CinematicPoint pointOrBack(Player player) {
+        CinematicPoint point = point();
+        if (point == null) {
+            Sounds.fail(player);
+            back.accept(player);
         }
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-point-menu.duration.current", "value",
-                CinematicMenu.prettySeconds(point == null ? 0 : point.travelMs())));
-        lore.add(Strings.text("cinematic.cinematic-point-menu.duration.hint"));
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-point-menu.duration.cta"));
-        return MenuStack.of(Material.CLOCK, MiniText.mm(Strings.text("cinematic.cinematic-point-menu.duration.title", "color", TIME)), lore);
-    }
-
-    private ItemStack renderMoveHere() {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("cinematic.cinematic-point-menu.move-here.description"));
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-point-menu.move-here.cta"));
-        return MenuStack.of(Material.FILLED_MAP, MiniText.mm(Strings.text("cinematic.cinematic-point-menu.move-here.title", "color", MOVE)), lore);
-    }
-
-    private ItemStack renderGoTo() {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text("cinematic.cinematic-point-menu.go-to.description"));
-        lore.addEmpty();
-        lore.add(Strings.text("cinematic.cinematic-point-menu.go-to.cta"));
-        return MenuStack.of(Material.ENDER_PEARL, MiniText.mm(Strings.text("cinematic.cinematic-point-menu.go-to.title", "color", GOTO)), lore);
-    }
-
-    private ItemStack renderBack() {
-        return MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("cinematic.cinematic-point-menu.back.title")), new Lore());
-    }
-
-    private ItemStack renderClose() {
-        return MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("cinematic.cinematic-point-menu.close.title")), new Lore());
+        return point;
     }
 
     private boolean replace(Player player, CinematicPoint replacement, String what) {
@@ -125,8 +110,7 @@ public final class CinematicPointMenu extends ChestMenu {
         }
         points.set(index, replacement);
         store.save(house);
-        AuditLog.record(house, player, AuditAction.CINEMATIC_SAVED, name,
-                what + " on point " + (index + 1));
+        AuditLog.record(house, player, AuditAction.CINEMATIC_SAVED, name, what + " on point " + (index + 1));
         Sounds.success(player);
         return true;
     }
@@ -136,64 +120,49 @@ public final class CinematicPointMenu extends ChestMenu {
             Sounds.fail(player);
             return;
         }
-        CinematicPoint point = point();
+        CinematicPoint point = pointOrBack(player);
         if (point == null) {
-            Sounds.fail(player);
-            back.accept(player);
             return;
         }
-        SignUX.display(player, SignUX.inputLines(Strings.text("cinematic.cinematic-point-menu.duration.prompt")), inputs -> {
-            String raw = inputs[0].trim();
+        SignUX.display(player, SignUX.inputLines(Strings.text(KEYS + "duration.prompt")), inputs -> {
             double seconds;
             try {
-                seconds = Double.parseDouble(raw);
+                seconds = Double.parseDouble(inputs[0].trim());
             } catch (NumberFormatException e) {
-                Sounds.fail(player);
-                Msg.cant(player, Strings.text("cinematic.cinematic-point-menu.duration.invalid"));
-                reopen(player);
-                return;
+                seconds = Double.NaN;
             }
-            if (seconds < 0) {
+            if (Double.isNaN(seconds) || seconds < 0) {
                 Sounds.fail(player);
-                Msg.cant(player, Strings.text("cinematic.cinematic-point-menu.duration.negative"));
-                reopen(player);
-                return;
-            }
-            if (replace(player, point.withTravelMs(Math.round(seconds * 1000)), "Set travel time")) {
-                Msg.changed(player, Msg.SUCCESS, "cinematic.cinematic-point-menu.feedback.subject",
-                        "cinematic.cinematic-point-menu.feedback.travel", "name", MiniText.escape(name),
-                        "n", index + 1, "seconds", String.format("%.1f", seconds));
+                Msg.cant(player, Strings.text(KEYS + (Double.isNaN(seconds) ? "duration.invalid" : "duration.negative")));
+            } else if (replace(player, point.withTravelMs(Math.round(seconds * 1000)), "Set travel time")) {
+                Msg.changed(player, Msg.SUCCESS, KEYS + "feedback.subject", KEYS + "feedback.travel",
+                        "name", MiniText.escape(name), "n", index + 1, "seconds", String.format("%.1f", seconds));
             }
             reopen(player);
         });
     }
 
     private void moveHere(Player player) {
-        CinematicPoint point = point();
+        CinematicPoint point = pointOrBack(player);
         if (point == null) {
-            Sounds.fail(player);
-            back.accept(player);
             return;
         }
         if (replace(player, point.movedTo(player.getPosition()), "Re-framed")) {
-            Msg.changed(player, Msg.SUCCESS, "cinematic.cinematic-point-menu.feedback.subject",
-                    "cinematic.cinematic-point-menu.feedback.reframed", "name", MiniText.escape(name),
-                    "n", index + 1);
+            Msg.changed(player, Msg.SUCCESS, KEYS + "feedback.subject", KEYS + "feedback.reframed",
+                    "name", MiniText.escape(name), "n", index + 1);
         }
         reopen(player);
     }
 
     private void goTo(Player player) {
-        CinematicPoint point = point();
+        CinematicPoint point = pointOrBack(player);
         if (point == null) {
-            Sounds.fail(player);
-            back.accept(player);
             return;
         }
         player.closeInventory();
         player.teleport(point.pos());
         Sounds.success(player);
-        Msg.success(player, Strings.text("cinematic.cinematic-point-menu.go-to.confirm", "n", index + 1));
+        Msg.success(player, Strings.text(KEYS + "go-to.confirm", "n", index + 1));
     }
 
     private void reopen(Player player) {

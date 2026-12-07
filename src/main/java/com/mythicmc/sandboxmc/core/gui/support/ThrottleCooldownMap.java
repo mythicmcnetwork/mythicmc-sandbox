@@ -18,13 +18,5 @@ public final class ThrottleCooldownMap<K> {
     public final class Cooldown {
         private long nextAllowed;
 
-        public boolean procIfPossible() {
-            long now = System.currentTimeMillis();
-            if (now < nextAllowed) {
-                return false;
-            }
-            nextAllowed = now + cooldownMillis;
-            return true;
-        }
     }
 }

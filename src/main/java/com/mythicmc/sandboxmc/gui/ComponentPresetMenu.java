@@ -96,7 +96,7 @@ public final class ComponentPresetMenu extends ChestMenu {
         List<String> ids = new ArrayList<>(engine.gui().ids(house));
         if (ids.isEmpty()) {
             SignUX.display(player, SignUX.inputLines(Strings.text("gui.component-preset-menu.gui.prompt")), inputs -> {
-                String id = GuiIds.sanitize(inputs[0]);
+                String id = HouseIdListMenu.sanitizeId(inputs[0]);
                 if (id.isEmpty()) {
                     Sounds.fail(player);
                     reopen(player);

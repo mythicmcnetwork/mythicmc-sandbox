@@ -32,10 +32,6 @@ public final class TerrainGenerator implements Generator {
         this.ctx = ctx;
     }
 
-    public GenContext context() {
-        return ctx;
-    }
-
     @Override
     public void generate(GenerationUnit unit) {
         switch (ctx.mode()) {
@@ -228,13 +224,7 @@ public final class TerrainGenerator implements Generator {
             }
             y += count;
         }
-        for (int x = start.blockX(); x < end.blockX(); x++) {
-            for (int z = start.blockZ(); z < end.blockZ(); z++) {
-                if (isCellCorner(x, z)) {
-                    tagColumn(modifier, x, z, floorY, topY, ctx.biomeAt(x, z));
-                }
-            }
-        }
+        tagCellCorners(unit);
     }
 
     private void generateEmpty(GenerationUnit unit, boolean platform) {
@@ -260,10 +250,17 @@ public final class TerrainGenerator implements Generator {
             }
         }
 
+        tagCellCorners(unit);
+    }
+
+    /** Biome data is stored per 4x4x4 cell, so only the cell corners are sampled. */
+    private void tagCellCorners(GenerationUnit unit) {
+        Point start = unit.absoluteStart();
+        Point end = unit.absoluteEnd();
         for (int x = start.blockX(); x < end.blockX(); x++) {
             for (int z = start.blockZ(); z < end.blockZ(); z++) {
                 if (isCellCorner(x, z)) {
-                    tagColumn(modifier, x, z, floorY, topY, ctx.biomeAt(x, z));
+                    tagColumn(unit.modifier(), x, z, start.blockY(), end.blockY(), ctx.biomeAt(x, z));
                 }
             }
         }

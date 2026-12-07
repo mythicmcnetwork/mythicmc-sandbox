@@ -1,5 +1,6 @@
 package com.mythicmc.sandboxmc.worldgen;
 
+import com.mythicmc.sandboxmc.region.ActionButton;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.builtin.GoBackButton;
@@ -89,9 +90,9 @@ public final class WorldManageMenu extends ChestMenu {
         return MenuStack.of(WorldsMenu.icon(gen), MiniText.mm(WorldsMenu.worldName(viewer, world, gen)), lore);
     }
 
-    private WorldButton tile(Material icon, String key, Consumer<Player> action) {
+    private ActionButton tile(Material icon, String key, Consumer<Player> action) {
         String base = "worldgen.world-manage-menu." + key;
-        return new WorldButton(() -> {
+        return new ActionButton(() -> {
             Lore lore = new Lore();
             lore.wrap(Strings.text(viewer, base + ".description"));
             lore.addEmpty();
