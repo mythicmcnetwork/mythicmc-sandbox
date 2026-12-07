@@ -5,9 +5,10 @@ import com.mythicmc.sandboxmc.core.text.CoreStrings;
 import com.mythicmc.sandboxmc.core.gui.pagination.NextPageButton;
 import com.mythicmc.sandboxmc.core.gui.pagination.PreviousPageButton;
 import com.mythicmc.sandboxmc.core.gui.util.CommonReg;
-import com.mythicmc.sandboxmc.core.sound.Sounds;
 import com.mythicmc.sandboxmc.core.gui.support.ItemBuilder2;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.minestom.server.command.CommandSender;
 import net.minestom.server.entity.Player;
@@ -27,6 +28,8 @@ import java.util.function.Function;
 
 public abstract class ChestMenu implements ChestButton {
     private static final Logger LOG = LoggerFactory.getLogger(ChestMenu.class);
+    /** The punched-bee buzz; only a refusal plays it, or it stops meaning "no". */
+    private static final Sound REFUSAL = Sound.sound(Key.key("entity.bee.hurt"), Sound.Source.PLAYER, 1f, 1f);
 
     protected final ChestSize size;
     private Function<Player, Component> titleFunction;
@@ -55,9 +58,7 @@ public abstract class ChestMenu implements ChestButton {
     }
 
     protected void setBreadcrumbs(ChestMenu parent, String title, String actionMM) {
-        // A menu opened straight from a tool (e.g. the Tinker block menu) has no parent, so start a
-        // fresh breadcrumb trail instead of dereferencing a null parent. Kloon guarded this; the port
-        // had dropped the check, which crashed the Tinker edit menu on open.
+        // A menu opened straight from a tool has no parent: start a fresh trail.
         if (parent == null) {
             setBreadcrumbs(Material.BREAD, title, actionMM);
             return;
@@ -87,12 +88,7 @@ public abstract class ChestMenu implements ChestButton {
 
     protected abstract void registerButtons();
 
-    /**
-     * Who may open this menu. Abstract on purpose: a menu that does not declare a gate does not
-     * compile, so the gate cannot be forgotten the way a caller-side check can. Enforced once, in
-     * {@link #display(Player)}, which is the only path any menu opens through. See {@link MenuGate}
-     * for the three kinds and why an opt-out has to carry a reason.
-     */
+    /** Who may open this menu; abstract so it cannot be forgotten, enforced once in {@link #display(Player)}. */
     protected abstract MenuGate gate();
 
     protected final CommonReg reg() {
@@ -125,8 +121,7 @@ public abstract class ChestMenu implements ChestButton {
     }
 
     public final ChestMenu display(Player player) {
-        // The gate is checked before the redirect: a menu must not be able to hand a refused player
-        // to another menu, and the redirect target checks its own gate when it displays anyway.
+        // Gate before redirect, so a refused player is never handed on to another menu.
         if (!gate().allows(player)) {
             refuse(player);
             return this;
@@ -136,38 +131,21 @@ public abstract class ChestMenu implements ChestButton {
             return redirect.display(player);
         }
         load();
-        ChestMenuInv inventory = new ChestMenuInv(size.getInventoryType(), windowTitle(player), this);
+        ChestMenuInv inventory = new ChestMenuInv(size.getInventoryType(), generateTitle(player), this);
         render(inventory, player);
         player.openInventory(inventory);
         return this;
     }
 
     /**
-     * Whether {@code slot} is real storage the player may put items into and take them out of, rather
-     * than a button.
-     *
-     * <p>Default false for every slot, which is the safe answer: a menu inventory is transient, so
-     * anything left in one when it closes is gone. A menu that opts a slot in is promising that the
-     * slot's contents live somewhere else (an NPC's equipment, say) and that it mirrors them, so
-     * there is nothing to lose when the inventory goes away.</p>
-     *
-     * <p>Opting in also means the client's own prediction is correct, which is the real reason this
-     * exists. Cancelling the click and then moving the item by hand leaves the client showing one
-     * thing and the server holding another until something forces a resync, and it makes dragging
-     * across slots behave like nothing happened.</p>
+     * Whether {@code slot} is real storage rather than a button. A menu that opts a slot in mirrors its contents
+     * elsewhere (an NPC's equipment, say) and lets the client's own prediction stand instead of cancelling and resyncing.
      */
     protected boolean acceptsItems(int slot) {
         return false;
     }
 
-    /**
-     * The click this menu was last handed, so the same click is only ever handled once.
-     *
-     * <p>More than one router can hear one event, and when two did, each click fired its button
-     * twice. Today {@code BuildToolListeners} is the only router; this keeps a second one safe. A
-     * race between two players on a shared menu can only fail towards the old double handling, never
-     * drop a click, because two different events are never the same object.</p>
-     */
+    /** The click this menu was last handed, so a click heard by two routers fires its button once. */
     private InventoryPreClickEvent lastClick;
 
     /** Whether this is the first router to hand {@code event} to this menu. */
@@ -180,39 +158,25 @@ public abstract class ChestMenu implements ChestButton {
     }
 
     public final void handleClickMenuInventory(InventoryPreClickEvent event) {
-        // A drag has no single slot. Click.slot() is a default method returning -999 for every click
-        // that isn't one-slot, and Click.Drag does not override it - it carries slots(), a list - so
-        // asking getSlot() what a drag touched answers -999, which is no storage slot, and every drag
-        // across a storage row was cancelled. Ask the list instead.
+        // A drag has no single slot (getSlot() answers -999), so ask its slot list. Slots at or above the
+        // inventory size are the player's own; a drag touching any button is refused as a whole.
         if (event.getClick() instanceof Click.Drag drag) {
-            // Window space: below the inventory's size is this menu, at or above it is the player's
-            // own inventory, which is theirs to drag through. Reject the whole gesture the moment it
-            // touches a button - one drag is one click here, so there is no half of it to allow.
             int menuSlots = event.getInventory().getSize();
             List<Integer> ownSlots = drag.slots().stream().filter(slot -> slot < menuSlots).toList();
-            // Non-empty on purpose: allMatch is true for an empty list, and a drag that reached this
-            // menu having touched none of its slots must not be read as one that touched only storage.
+            // Non-empty: allMatch is true for an empty list.
             if (!ownSlots.isEmpty() && ownSlots.stream().allMatch(this::acceptsItems)) {
                 onStorageClick(event);
                 return;
             }
-            // The gesture touched a button, so the client's prediction must not stand: cancel it,
-            // then hand the buttons it crossed to the menu. A menu whose tiles are the thing being
-            // set (an NPC's armour, say) can apply a drag across them itself, which is the only way
-            // to drag onto a tile at all - a cancelled drag fires no button click of its own.
             event.setCancelled(true);
             onButtonDrag(event, ownSlots);
             return;
         }
-        // A storage slot is left uncancelled so the client places, swaps and drags into it exactly as
-        // it would a chest. The owning menu mirrors the result; see acceptsItems.
         if (acceptsItems(event.getSlot())) {
             onStorageClick(event);
             return;
         }
-        // Everything else is a button, and a menu inventory is never storage. Cancel even empty-slot
-        // clicks so cursor items and shift-clicked player items cannot enter this transient inventory
-        // and disappear on reload.
+        // Cancel even empty-slot clicks, so no item enters this transient inventory and vanishes on reload.
         event.setCancelled(true);
         ChestButton button = buttons.get(event.getSlot());
         if (button == null) {
@@ -232,19 +196,14 @@ public abstract class ChestMenu implements ChestButton {
     }
 
     /**
-     * A drag crossed one or more of this menu's button slots. Already cancelled, so nothing has
-     * moved and the menu owns what happens next: read the cursor and apply the drag as the tiles
-     * mean it. {@code slots} holds only this menu's slots, in the order the client sent them, so a
-     * drag that also crossed the player's own inventory reports just the tiles it touched.
-     *
-     * <p>Default does nothing, which is the old behaviour: a drag onto buttons is refused.</p>
+     * A drag crossed this menu's button slots ({@code slots}, in client order). Already cancelled; a menu whose tiles
+     * are the thing being set can apply it. Default refuses it.
      */
     protected void onButtonDrag(InventoryPreClickEvent event, List<Integer> slots) {
     }
 
     public void handleClickPlayerInventoryWhileOpen(InventoryPreClickEvent event) {
-        // Subclasses that use player-inventory clicks as pickers override this method; ordinary menus
-        // must cancel movement by default, especially shift-click into their empty top slots.
+        // Pickers override this; everyone else must stop shift-clicks into empty top slots.
         event.setCancelled(true);
     }
 
@@ -258,7 +217,7 @@ public abstract class ChestMenu implements ChestButton {
             ChestButton button = buttons.get(slot);
             inventory.setItemStack(slot, button == null ? ItemStack.AIR : render(slot, button, player));
         }
-        inventory.setTitle(windowTitle(player));
+        inventory.setTitle(generateTitle(player));
     }
 
     public final ItemStack render(int slot, @Nullable ChestButton button, Player player) {
@@ -272,11 +231,6 @@ public abstract class ChestMenu implements ChestButton {
             LOG.error("Error rendering {} in {} at slot {}", button.getClass(), getClass(), slot, t);
             return fallback("Error");
         }
-    }
-
-    /** The title as the window shows it. */
-    public final Component windowTitle(Player player) {
-        return generateTitle(player);
     }
 
     public final Component generateTitle(Player player) {
@@ -306,19 +260,13 @@ public abstract class ChestMenu implements ChestButton {
     }
 
     /**
-     * A refused open. Closes whatever is open (a Back button that leads somewhere refused must not
-     * leave the player staring at the menu they came from), and says so on the action bar rather
-     * than in chat, since this is a click response and not a conversation.
-     *
-     * <p>The line is deliberately the generic one and not {@link MenuGate#refusal()}. A menu open is
-     * usually a misclick, so it gets the short version; a command that opens a menu checks the gate
-     * itself first and says the specific sentence, which is the route a player who actually meant it
-     * comes in through.</p>
+     * A refused open: closes whatever is open and says the generic line on the action bar. Commands check the gate
+     * first and say the specific {@link MenuGate#refusal()}.
      */
     private void refuse(Player player) {
         LOG.debug("Refused {} for {}: gate is {}", getClass().getSimpleName(), Names.real(player), gate().why());
         player.closeInventory();
-        Sounds.failure(player);
+        player.playSound(REFUSAL);
         player.sendActionBar(MiniText.mm(CoreStrings.text(player, "gui.cannot-open")));
     }
 

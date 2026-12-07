@@ -15,50 +15,22 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Legacy {@code &} / {@code #RRGGBB} text plus the two brace tokens a player can type on top of it,
- * for text a player authored and can style. Everything {@link Text#color(String)} reads still reads
- * here, unchanged, so a line with no brace in it comes out identical.
- *
- * <p><b>{@code {#RRGGBB:#RRGGBB}}</b> - a gradient. One to four colours, separated by {@code :}. It
- * paints from the token to the next gradient token or the end of the string, spreading the colours
- * evenly across the characters in between. Legacy colour codes inside a painted run are overridden
- * by the gradient (it is the whole point of the token), but bold, italic and the rest still apply.
- * One colour on its own is allowed and simply paints the run flat.</p>
- *
- * <p><b>{@code {icon:diamond_sword}}</b> - an item icon, drawn inline. This is the 1.21.9 object
- * component: a sprite out of the {@code minecraft:blocks} atlas, which is the one that holds every
- * {@code item/} and {@code block/} texture. Only item icons are offered - not player heads, not a
- * free choice of atlas and sprite - so a player can only ever draw something they could hold.</p>
- *
- * <p>Which sprite an item icon resolves to is a best effort and cannot be anything else: the server
- * has no assets, so it cannot ask whether a texture exists. A flat item is {@code item/<id>}, a
- * block is {@code block/<id>}, and {@link #FLAT_ITEMS} plus {@link #FLAT_SUFFIXES} carry the block
- * items that are drawn from a flat {@code item/} texture anyway (a door, a bed, a cake). An item
- * with no flat texture at all - a chest, a shulker box - draws the missing-texture square, which is
- * at least visible and fixable by picking another item. Both tables are meant to grow.</p>
- *
- * <p>An unknown material, or a token that does not parse, is left in the string exactly as typed
- * rather than dropped, so a typo shows itself instead of silently deleting text.</p>
+ * Player-authored text: everything {@link Text#color(String)} reads, plus two brace tokens.
+ * {@code {#RRGGBB:#RRGGBB}} paints a gradient of one to four colours up to the next gradient token or the end
+ * (overriding legacy colours, keeping decorations). {@code {icon:diamond_sword}} draws an item sprite from the
+ * {@code minecraft:blocks} atlas; the server has no assets, so the sprite is a best guess ({@code item/<id>},
+ * {@code block/<id>}, or the flat-item tables) and a miss draws the missing-texture square. A token that does
+ * not resolve is left as typed, so a typo shows itself.
  */
 public final class RichText {
 
-    /**
-     * Where a token sat, while the legacy serializer runs over the rest of the string. Taken from
-     * the Unicode noncharacter block ({@code U+FDD0}-{@code U+FDEF}), which is permanently reserved
-     * and can never be a character a player typed - unlike the private-use area, which the server
-     * does use for resource-pack glyphs.
-     */
+    /** Marks where a token sat during the legacy pass; a Unicode noncharacter, so never typed (unlike private-use glyphs). */
     private static final char SENTINEL = '﷐';
 
     /** How many tokens one string may hold. Past this they are left as literal text. */
     private static final int MAX_TOKENS = 32;
 
-    /**
-     * Anything shaped like one of the two tokens. Deliberately loose: a brace that looks like a
-     * token but does not resolve is carried through as a {@link Literal} rather than left to the
-     * legacy pass, which would otherwise eat the {@code #RRGGBB} inside it as a colour code and
-     * leave a player staring at {@code {::::}}.
-     */
+    /** Loose on purpose: a near-token is kept as a {@link Literal}, so the legacy pass cannot eat its {@code #RRGGBB}. */
     private static final Pattern TOKEN = Pattern.compile("\\{(icon:[^{}]*|#[^{}]*)\\}");
 
     private static final Pattern GRADIENT_SPEC =
@@ -86,11 +58,7 @@ public final class RichText {
     private RichText() {
     }
 
-    /**
-     * Render a player-authored string: legacy codes, gradients and item icons. Italics are left
-     * exactly as written, matching {@link Text#color(String)}, because forcing them off would
-     * silently discard styling the player asked for.
-     */
+    /** Renders legacy codes, gradients and item icons; italics stay as written, like {@link Text#color(String)}. */
     public static Component render(String input) {
         if (input == null || input.isEmpty()) {
             return Component.empty();

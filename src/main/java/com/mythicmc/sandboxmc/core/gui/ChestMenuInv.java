@@ -57,7 +57,7 @@ public class ChestMenuInv extends Inventory {
     public static void sendTitle(Player player) {
         ChestMenuInv inv = get(player);
         if (inv != null) {
-            inv.setTitle(inv.menu.windowTitle(player));
+            inv.setTitle(inv.menu.generateTitle(player));
         }
     }
 }
