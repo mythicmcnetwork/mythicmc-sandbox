@@ -52,61 +52,20 @@ public final class ActionContext {
         this.deferred = deferred;
     }
 
-    public RunBudget budget() {
-        return budget;
-    }
-
-    public Engine engine() {
-        return engine;
-    }
-
-    public Player player() {
-        return player;
-    }
-
-    public Instance instance() {
-        return instance;
-    }
-
-    public House house() {
-        return house;
-    }
-
-    public StatService stats() {
-        return engine.stats();
-    }
-
-    public FunctionResolver functions() {
-        return engine.functions();
-    }
-
-    public DialogueService dialogue() {
-        return engine.dialogue();
-    }
-
-    public GuiService gui() {
-        return engine.gui();
-    }
-
-    public ParticleService particles() {
-        return engine.particles();
-    }
-
-    public BoardService board() {
-        return engine.board();
-    }
-
-    public CinematicService cinematics() {
-        return engine.cinematics();
-    }
-
-    public RoleQuery roles() {
-        return engine.roles();
-    }
-
-    public RegionQuery regions() {
-        return engine.regions();
-    }
+    public RunBudget budget() { return budget; }
+    public Engine engine() { return engine; }
+    public Player player() { return player; }
+    public Instance instance() { return instance; }
+    public House house() { return house; }
+    public StatService stats() { return engine.stats(); }
+    public FunctionResolver functions() { return engine.functions(); }
+    public DialogueService dialogue() { return engine.dialogue(); }
+    public GuiService gui() { return engine.gui(); }
+    public ParticleService particles() { return engine.particles(); }
+    public BoardService board() { return engine.board(); }
+    public CinematicService cinematics() { return engine.cinematics(); }
+    public RoleQuery roles() { return engine.roles(); }
+    public RegionQuery regions() { return engine.regions(); }
 
     public Object data(String key) {
         return data.get(key);
@@ -153,14 +112,17 @@ public final class ActionContext {
     }
 
     public ActionContext withPlayer(Player newPlayer) {
-        BooleanSupplier targetScope = engine.visitScope(newPlayer, instance);
-        return new ActionContext(engine, newPlayer, instance, house, new HashMap<>(data), budget, foreachTarget,
-                () -> visitScope.getAsBoolean() && targetScope.getAsBoolean(), deferred);
+        return retarget(newPlayer, foreachTarget);
     }
 
     public ActionContext withForeachTarget(Player target) {
+        return retarget(target, true);
+    }
+
+    /** A copy aimed at another player; delayed work then needs both the original and the new player present. */
+    private ActionContext retarget(Player target, boolean foreach) {
         BooleanSupplier targetScope = engine.visitScope(target, instance);
-        return new ActionContext(engine, target, instance, house, new HashMap<>(data), budget, true,
+        return new ActionContext(engine, target, instance, house, new HashMap<>(data), budget, foreach,
                 () -> visitScope.getAsBoolean() && targetScope.getAsBoolean(), deferred);
     }
 
@@ -170,10 +132,7 @@ public final class ActionContext {
         return new ActionContext(engine, player, instance, house, copy, budget, foreachTarget, visitScope, deferred);
     }
 
-    public ActionContext deferred() {
-        return new ActionContext(engine, player, instance, house, data, budget, foreachTarget, visitScope, true);
-    }
-
+    public ActionContext deferred() { return new ActionContext(engine, player, instance, house, data, budget, foreachTarget, visitScope, true); }
     boolean canRun() {
         return (house == null || house.dataActive()) && (!deferred || visitScope.getAsBoolean());
     }
@@ -184,13 +143,8 @@ public final class ActionContext {
      * world.
      */
     public boolean mayAffectTargetPersistentState() {
-        if (!foreachTarget) {
-            return true;
-        }
-        if (player == null || house == null) {
-            return false;
-        }
-        return house.owner().equals(player.getUuid()) || house.members().isMember(player.getUuid());
+        return !foreachTarget || player != null && house != null
+                && (house.owner().equals(player.getUuid()) || house.members().isMember(player.getUuid()));
     }
 
     public String resolve(String raw) {
