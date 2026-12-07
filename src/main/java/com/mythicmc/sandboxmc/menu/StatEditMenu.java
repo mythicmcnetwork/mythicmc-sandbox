@@ -43,18 +43,18 @@ public final class StatEditMenu extends ChestMenu {
 
     @Override
     protected void registerButtons() {
-        reg(13, new StatTileButton(this::renderInfo, (p, c) -> {
+        reg(13, TileButton.live(this::renderInfo, (p, c) -> {
         }));
 
-        reg(20, new StatTileButton(this::renderSetGlobal, (p, c) -> promptSet(p, true)));
-        reg(21, new StatTileButton(this::renderSetMine, (p, c) -> promptSet(p, false)));
-        reg(23, new StatTileButton(this::renderReset, (p, c) -> confirmReset(p)));
-        reg(24, new StatTileButton(this::renderDelete, (p, c) -> confirmDelete(p)));
+        reg(20, TileButton.live(this::renderSetGlobal, (p, c) -> promptSet(p, true)));
+        reg(21, TileButton.live(this::renderSetMine, (p, c) -> promptSet(p, false)));
+        reg(23, TileButton.live(this::renderReset, (p, c) -> confirmReset(p)));
+        reg(24, TileButton.live(this::renderDelete, (p, c) -> confirmDelete(p)));
 
-        reg(size.bottomCenter() - 1, new StatTileButton(this::renderBack, (p, c) -> {
+        reg(size.bottomCenter() - 1, TileButton.live(this::renderBack, (p, c) -> {
             new StatManageMenu(house, 0).open(p);
         }));
-        reg(size.bottomCenter(), new StatTileButton(this::renderClose, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter(), TileButton.live(this::renderClose, (p, c) -> p.closeInventory()));
     }
 
     private ItemStack renderInfo() {

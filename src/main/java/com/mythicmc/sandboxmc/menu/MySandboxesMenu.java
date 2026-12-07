@@ -59,8 +59,8 @@ public final class MySandboxesMenu extends ChestMenu {
             int at = slot;
             HouseSummary summary = bySlot.get(at);
             reg(FIRST_SLOT + at, summary == null
-                    ? new HouseTileButton(emptyTile(at), p -> create(p, at))
-                    : new HouseTileButton(() -> tile(summary), (p, click) -> {
+                    ? TileButton.any(emptyTile(at), p -> create(p, at))
+                    : TileButton.live(() -> tile(summary), (p, click) -> {
                         if (click.isRightClick()) {
                             SandboxManageMenu.openFor(p, at);
                         } else {
@@ -69,7 +69,7 @@ public final class MySandboxesMenu extends ChestMenu {
                     }));
         }
 
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
     }
 
     private static ItemStack tile(HouseSummary summary) {

@@ -67,10 +67,10 @@ public final class StatLeaderboardMenu extends ChestMenu {
                     reg(slot, new StatRankHeadButton(this, slot, entry.uuid(), entry.value(), ++rank[0], skins)));
         }
 
-        reg(size.bottomCenter() - 1, new StatTileButton(this::renderBack, (p, c) -> {
+        reg(size.bottomCenter() - 1, TileButton.live(this::renderBack, (p, c) -> {
             new LeaderboardsMenu(house, 0).open(p);
         }));
-        reg(size.bottomCenter(), new StatTileButton(MenuBar::close, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter(), TileButton.live(MenuBar::close, (p, c) -> p.closeInventory()));
     }
 
     private ItemStack renderBack() {

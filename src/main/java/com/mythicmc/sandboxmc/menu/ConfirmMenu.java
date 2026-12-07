@@ -50,14 +50,14 @@ public final class ConfirmMenu extends ChestMenu {
 
     @Override
     protected void registerButtons() {
-        reg(SLOT_CONFIRM, new HouseTileButton(MenuStack.of(Material.LIME_WOOL,
+        reg(SLOT_CONFIRM, TileButton.any(MenuStack.of(Material.LIME_WOOL,
                 MiniText.mm(Strings.text("menu.confirm-menu.confirm.name")),
                 new Lore().add(Strings.text("menu.confirm-menu.confirm.cta"))),
                 run(onConfirm)));
 
         reg(SLOT_QUESTION, new StaticButton(question));
 
-        reg(SLOT_CANCEL, new HouseTileButton(MenuStack.of(Material.RED_WOOL,
+        reg(SLOT_CANCEL, TileButton.any(MenuStack.of(Material.RED_WOOL,
                 MiniText.mm(Strings.text("menu.confirm-menu.cancel.name")),
                 new Lore().add(Strings.text("menu.confirm-menu.cancel.cta"))),
                 run(onCancel)));

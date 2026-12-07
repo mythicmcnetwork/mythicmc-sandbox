@@ -33,7 +33,7 @@ public final class LeaderboardsMenu extends ChestMenu {
         super(Strings.text("menu.leaderboards-menu.title"));
         this.house = house;
         this.list = new MenuList<>(this, ChestLayouts.INSIDE,
-                key -> new StatTileButton(() -> renderKey(key), (p, c) -> new StatLeaderboardMenu(house, key).open(p)));
+                key -> TileButton.live(() -> renderKey(key), (p, c) -> new StatLeaderboardMenu(house, key).open(p)));
     }
 
     public void open(Player player) {
@@ -50,10 +50,10 @@ public final class LeaderboardsMenu extends ChestMenu {
     protected void registerButtons() {
         list.distribute(sortedKeys(house), this::reg);
 
-        reg(size.bottomCenter() - 1, new StatTileButton(this::renderBack, (p, c) -> {
+        reg(size.bottomCenter() - 1, TileButton.live(this::renderBack, (p, c) -> {
             StatsEditor.BACK.accept(p);
         }));
-        reg(size.bottomCenter(), new StatTileButton(MenuBar::close, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter(), TileButton.live(MenuBar::close, (p, c) -> p.closeInventory()));
     }
 
     private ItemStack renderKey(String key) {

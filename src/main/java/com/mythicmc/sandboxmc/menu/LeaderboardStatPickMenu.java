@@ -42,7 +42,7 @@ public final class LeaderboardStatPickMenu extends ChestMenu {
     private LeaderboardStatPickMenu(List<String> keys, int page) {
         super(Strings.text("menu.leaderboard-stat-pick-menu.title"));
         this.list = new MenuList<>(this, ChestLayouts.INSIDE,
-                key -> new StatTileButton(() -> renderKey(key), (p, c) -> onClick(p, key)));
+                key -> TileButton.live(() -> renderKey(key), (p, c) -> onClick(p, key)));
         this.keys = keys;
     }
 
@@ -54,10 +54,10 @@ public final class LeaderboardStatPickMenu extends ChestMenu {
     protected void registerButtons() {
         list.distribute(keys, this::reg);
 
-        reg(size.bottomCenter() - 1, new StatTileButton(this::renderBack, (p, c) -> {
+        reg(size.bottomCenter() - 1, TileButton.live(this::renderBack, (p, c) -> {
             new HologramCreateMenu().open(p);
         }));
-        reg(size.bottomCenter(), new StatTileButton(MenuBar::close, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter(), TileButton.live(MenuBar::close, (p, c) -> p.closeInventory()));
     }
 
     private ItemStack renderKey(String key) {

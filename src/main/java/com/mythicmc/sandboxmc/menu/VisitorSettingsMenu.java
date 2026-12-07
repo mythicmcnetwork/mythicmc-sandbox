@@ -60,17 +60,17 @@ public final class VisitorSettingsMenu extends ChestMenu {
 
         int[] slots = LAYOUT[icons.size()];
         for (int i = 0; i < slots.length; i++) {
-            reg(slots[i], new HouseTileButton(icons.get(i), actions.get(i)));
+            reg(slots[i], TileButton.any(icons.get(i), actions.get(i)));
         }
 
         if (back != null) {
-            reg(size.bottomCenter() - 1, new HouseTileButton(
+            reg(size.bottomCenter() - 1, TileButton.any(
                     MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("menu.visitor-settings-menu.back")), new Lore()),
                     p -> {
                         back.accept(p);
                     }));
         }
-        reg(size.bottomCenter(), new HouseTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("menu.visitor-settings-menu.close")),
                         new Lore()),
                 Player::closeInventory));

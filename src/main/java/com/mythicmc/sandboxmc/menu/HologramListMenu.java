@@ -74,15 +74,15 @@ public final class HologramListMenu extends ChestMenu {
             pagination.distribute(holos, (slot, holo) -> row(holo), this::reg);
         }
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(Strings.text("menu.hologram-list-menu.back")),
                 p -> new HouseManageMenu().open(p)));
 
-        reg(size.bottomCenter(), new DecorTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuBar.close(),
                 Player::closeInventory));
 
-        reg(size.bottomCenter() + 1, new DecorTileButton(createTile(),
+        reg(size.bottomCenter() + 1, TileButton.any(createTile(),
                 p -> new HologramCreateMenu().open(p)));
     }
 
@@ -109,7 +109,7 @@ public final class HologramListMenu extends ChestMenu {
                 .add(Strings.text("menu.hologram-list-menu.row.click-to-edit"))
                 .add(Strings.text("menu.hologram-list-menu.row.click-to-teleport"));
 
-        return new DecorTileButton(MenuStack.of(Material.NAME_TAG, name, lore),
+        return new TileButton(MenuStack.of(Material.NAME_TAG, name, lore),
                 p -> {
                     new HologramMenu(holo).open(p);
                 },

@@ -75,14 +75,14 @@ public final class HologramEditMenu extends ChestMenu {
 
         // A full hologram keeps the add tile and says so, instead of making it vanish.
         reg(SLOTS[lines.size()], hologram.isFull()
-                ? new DecorTileButton(fullTile(), this::refuseAdd)
-                : new DecorTileButton(addTile(lines.size()), this::promptAdd));
+                ? TileButton.any(fullTile(), this::refuseAdd)
+                : TileButton.any(addTile(lines.size()), this::promptAdd));
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(backLabel),
                 back::accept));
 
-        reg(size.bottomCenter(), new DecorTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuBar.close(),
                 Player::closeInventory));
 
@@ -91,7 +91,7 @@ public final class HologramEditMenu extends ChestMenu {
         styleLore.wrap(Strings.text("menu.hologram-edit-menu.appearance.desc"));
         styleLore.addEmpty();
         styleLore.add(Cta.click(Strings.text("menu.hologram-edit-menu.appearance.open-action")));
-        reg(size.bottomCenter() + 1, new DecorTileButton(
+        reg(size.bottomCenter() + 1, TileButton.any(
                 MenuStack.of(Material.ITEM_FRAME, MiniText.mm(Strings.text("menu.hologram-edit-menu.appearance.title")), styleLore),
                 player -> new HologramStyleMenu(hologram, Capability.DECOR, Strings.text("menu.hologram-edit-menu.title"),
                         this::reopen).open(player)));
@@ -191,7 +191,7 @@ public final class HologramEditMenu extends ChestMenu {
                 .add(Cta.left(Strings.text("menu.hologram-edit-menu.line.retype-action")));
 
         ItemStack item = MenuStack.of(Material.PAPER, name, lore).withAmount(index + 1);
-        return new DecorTileButton(item,
+        return new TileButton(item,
                 player -> {
                     note(player, SoundEvent.BLOCK_AMETHYST_BLOCK_HIT, linePitch(index));
                     ChatInput.open(player, Strings.text("menu.hologram-edit-menu.prompt.retype-line"), blank ? "" : text, edited -> {

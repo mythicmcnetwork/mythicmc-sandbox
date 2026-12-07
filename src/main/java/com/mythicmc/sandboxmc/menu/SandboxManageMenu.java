@@ -103,7 +103,7 @@ public final class SandboxManageMenu extends ChestMenu {
                         .add(Strings.text("menu.sandbox-manage-menu.header.managing")))
                 .build()));
 
-        reg(SLOT_RENAME, new HouseTileButton(MenuStack.of(Material.NAME_TAG,
+        reg(SLOT_RENAME, TileButton.any(MenuStack.of(Material.NAME_TAG,
                 MiniText.mm(Strings.text("menu.sandbox-manage-menu.rename.name")),
                 new Lore()
                         .add(Strings.text("menu.sandbox-manage-menu.rename.description-line1"))
@@ -114,7 +114,7 @@ public final class SandboxManageMenu extends ChestMenu {
                         .add(Strings.text("menu.sandbox-manage-menu.rename.cta"))),
                 this::promptRename));
 
-        reg(SLOT_ICON, new HouseTileButton(MenuStack.of(settings.icon(),
+        reg(SLOT_ICON, TileButton.any(MenuStack.of(settings.icon(),
                 MiniText.mm(Strings.text("menu.sandbox-manage-menu.icon.name")),
                 new Lore()
                         .add(Strings.text("menu.sandbox-manage-menu.icon.description-line1"))
@@ -125,7 +125,7 @@ public final class SandboxManageMenu extends ChestMenu {
                         .add(Strings.text("menu.sandbox-manage-menu.click-to-choose"))),
                 p -> new HouseIconMenu(owner, slot, 0, "").open(p)));
 
-        reg(SLOT_CATEGORY, new HouseTileButton(MenuStack.of(settings.category().icon(),
+        reg(SLOT_CATEGORY, TileButton.any(MenuStack.of(settings.category().icon(),
                 MiniText.mm(Strings.text("menu.sandbox-manage-menu.category.name", "color", settings.category().color())),
                 new Lore()
                         .add(Strings.text("menu.sandbox-manage-menu.category.description-line1"))
@@ -139,7 +139,7 @@ public final class SandboxManageMenu extends ChestMenu {
                         .add(Strings.text("menu.sandbox-manage-menu.click-to-choose"))),
                 this::chooseCategory));
 
-        reg(SLOT_PUBLISH, new HouseTileButton(MenuStack.of(publishIcon(settings.publish()),
+        reg(SLOT_PUBLISH, TileButton.any(MenuStack.of(publishIcon(settings.publish()),
                 MiniText.mm(Strings.text("menu.sandbox-manage-menu.publish.name", "color", publishColor(settings.publish()))),
                 publishLore(settings)),
                 this::submitForReview));
@@ -148,14 +148,14 @@ public final class SandboxManageMenu extends ChestMenu {
     }
 
     private void registerFooter() {
-        reg(size.bottomCenter() - 1, new HouseTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuStack.of(Material.ARROW,
                         MiniText.mm(Strings.text("menu.sandbox-manage-menu.footer.back-name")), new Lore()),
                 MySandboxesMenu::openFor));
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
 
         // The staff archive is a safety net, not an offer to the player: tell them the delete is final.
-        reg(size.bottomCenter() + 1, new HouseTileButton(MenuStack.of(Material.TNT,
+        reg(size.bottomCenter() + 1, TileButton.any(MenuStack.of(Material.TNT,
                 MiniText.mm(Strings.text("menu.sandbox-manage-menu.footer.delete-name")),
                 new Lore()
                         .add(Strings.text("menu.sandbox-manage-menu.footer.delete-description-line1"))

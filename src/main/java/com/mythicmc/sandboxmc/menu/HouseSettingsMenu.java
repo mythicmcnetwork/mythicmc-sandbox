@@ -48,15 +48,15 @@ public final class HouseSettingsMenu extends ChestMenu {
     protected void registerButtons() {
         list.distribute(settings(), this::reg);
 
-        reg(size.bottomCenter() - 1, new HouseTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuStack.of(Material.ARROW,
                         MiniText.mm(Strings.text("menu.house-settings-menu.back")), new Lore()),
                 p -> new HouseManageMenu().open(p)));
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
     }
 
     private List<ChestButton> settings() {
-        return List.of(new HouseTileButton(this::alwaysSpawnTile, this::toggleAlwaysSpawn));
+        return List.of(TileButton.any(this::alwaysSpawnTile, this::toggleAlwaysSpawn));
     }
 
     private ItemStack alwaysSpawnTile() {

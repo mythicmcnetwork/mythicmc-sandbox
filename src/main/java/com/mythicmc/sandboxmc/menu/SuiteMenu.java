@@ -32,13 +32,13 @@ final class SuiteMenu extends ChestMenu {
         int[] slots = spacedSlots(tiles.size());
         for (int i = 0; i < tiles.size() && i < slots.length; i++) {
             SandboxFeatures.Feature tile = tiles.get(i);
-            reg(slots[i], new HouseTileButton(SandboxFeatures.tile(tile), tile.opener()));
+            reg(slots[i], TileButton.any(SandboxFeatures.tile(tile), tile.opener()));
         }
 
-        reg(size.bottomCenter() - 1, new HouseTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuStack.of(Material.ARROW, MiniText.mm(Strings.text("menu.suite-menu.back")), new Lore()),
                 p -> new HouseManageMenu().open(p)));
-        reg(size.bottomCenter(), new HouseTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("menu.suite-menu.close")), new Lore()),
                 Player::closeInventory));
     }

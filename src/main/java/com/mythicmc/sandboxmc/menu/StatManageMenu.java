@@ -37,7 +37,7 @@ public final class StatManageMenu extends ChestMenu {
         super(Strings.text("menu.stat-manage-menu.title"));
         this.house = house;
         this.list = new MenuList<>(this, ChestLayouts.INSIDE,
-                key -> new StatTileButton(() -> renderStat(key), (p, c) -> new StatEditMenu(house, key).open(p)));
+                key -> TileButton.live(() -> renderStat(key), (p, c) -> new StatEditMenu(house, key).open(p)));
     }
 
     public void open(Player player) {
@@ -58,12 +58,12 @@ public final class StatManageMenu extends ChestMenu {
     protected void registerButtons() {
         list.distribute(sortedKeys(house), this::reg);
 
-        reg(size.minus(2), new StatTileButton(this::renderCreate, (p, c) -> promptCreate(p)));
+        reg(size.minus(2), TileButton.live(this::renderCreate, (p, c) -> promptCreate(p)));
 
-        reg(size.bottomCenter() - 1, new StatTileButton(this::renderBack, (p, c) -> {
+        reg(size.bottomCenter() - 1, TileButton.live(this::renderBack, (p, c) -> {
             new StatsMenu(house, house.owner(), 0).open(p);
         }));
-        reg(size.bottomCenter(), new StatTileButton(MenuBar::close, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter(), TileButton.live(MenuBar::close, (p, c) -> p.closeInventory()));
     }
 
     private ItemStack renderStat(String key) {

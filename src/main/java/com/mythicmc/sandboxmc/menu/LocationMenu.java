@@ -60,18 +60,18 @@ public final class LocationMenu extends ChestMenu {
 
     @Override
     protected void registerButtons() {
-        reg(11, new DecorTileButton(axisTile(Axis.X), player -> promptAxis(player, Axis.X)));
-        reg(12, new DecorTileButton(axisTile(Axis.Y), player -> promptAxis(player, Axis.Y)));
-        reg(13, new DecorTileButton(axisTile(Axis.Z), player -> promptAxis(player, Axis.Z)));
+        reg(11, TileButton.any(axisTile(Axis.X), player -> promptAxis(player, Axis.X)));
+        reg(12, TileButton.any(axisTile(Axis.Y), player -> promptAxis(player, Axis.Y)));
+        reg(13, TileButton.any(axisTile(Axis.Z), player -> promptAxis(player, Axis.Z)));
 
-        reg(15, new DecorTileButton(turnTile(Turn.YAW), player -> promptTurn(player, Turn.YAW)));
-        reg(16, new DecorTileButton(turnTile(Turn.PITCH), player -> promptTurn(player, Turn.PITCH)));
+        reg(15, TileButton.any(turnTile(Turn.YAW), player -> promptTurn(player, Turn.YAW)));
+        reg(16, TileButton.any(turnTile(Turn.PITCH), player -> promptTurn(player, Turn.PITCH)));
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(backLabel),
                 back::accept));
 
-        reg(size.bottomCenter(), new DecorTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuBar.close(),
                 Player::closeInventory));
     }

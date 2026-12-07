@@ -39,7 +39,7 @@ public final class HologramCreateMenu extends ChestMenu {
     @Override
     protected void registerButtons() {
         List<String> blankDesc = Strings.lines("menu.hologram-create-menu.blank.desc");
-        reg(SLOT_BLANK, new DecorTileButton(
+        reg(SLOT_BLANK, TileButton.any(
                 MenuStack.of(Material.NAME_TAG, MiniText.mm(Strings.text("menu.hologram-create-menu.blank.title")),
                         new Lore()
                                 .add(blankDesc.get(0))
@@ -49,7 +49,7 @@ public final class HologramCreateMenu extends ChestMenu {
                 HologramCreateMenu::createBlank));
 
         List<String> leaderboardDesc = Strings.lines("menu.hologram-create-menu.leaderboard.desc");
-        reg(SLOT_LEADERBOARD, new DecorTileButton(
+        reg(SLOT_LEADERBOARD, TileButton.any(
                 MenuStack.of(Material.PLAYER_HEAD, MiniText.mm(Strings.text("menu.hologram-create-menu.leaderboard.title")),
                         new Lore()
                                 .add(leaderboardDesc.get(0))
@@ -59,11 +59,11 @@ public final class HologramCreateMenu extends ChestMenu {
                                 .add(Strings.text("menu.hologram-create-menu.click-to-choose-stat"))),
                 HologramCreateMenu::openStatPick));
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(Strings.text("menu.hologram-create-menu.back")),
                 HologramListMenu::openFor));
 
-        reg(size.bottomCenter(), new DecorTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuBar.close(),
                 Player::closeInventory));
     }

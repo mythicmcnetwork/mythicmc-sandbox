@@ -63,14 +63,14 @@ public final class GameRulesMenu extends ChestMenu {
     protected void registerButtons() {
         List<ChestButton> buttons = new ArrayList<>();
 
-        buttons.add(new HouseTileButton(() -> gamemodeTile(house), p -> {
+        buttons.add(TileButton.any(() -> gamemodeTile(house), p -> {
             GameMode mode = house.gameRules().cycleGamemode();
             AuditLog.record(house, p, AuditAction.GAMERULE_CHANGED, "Guest gamemode",
                     mode.name().toLowerCase());
             commit(p, Msg.SUCCESS, "menu.game-rules-menu.feedback.gamemode",
                     "mode", mode.name().toLowerCase());
         }));
-        buttons.add(new HouseTileButton(() -> pvpTile(house), p -> {
+        buttons.add(TileButton.any(() -> pvpTile(house), p -> {
             PvpStyle style = house.gameRules().cyclePvpStyle();
             house.gameRules().save();
             AuditLog.record(house, p, AuditAction.GAMERULE_CHANGED, "PvP", style.name().toLowerCase());
@@ -80,7 +80,7 @@ public final class GameRulesMenu extends ChestMenu {
             reopen(p);
         }));
         for (GameRule rule : GameRule.values()) {
-            buttons.add(new HouseTileButton(() -> toggleTile(house, rule), p -> {
+            buttons.add(TileButton.any(() -> toggleTile(house, rule), p -> {
                 boolean nowOn = house.gameRules().toggle(rule);
                 AuditLog.record(house, p, AuditAction.GAMERULE_CHANGED, rule.name(),
                         nowOn ? "On" : "Off");
@@ -92,11 +92,11 @@ public final class GameRulesMenu extends ChestMenu {
 
         pagination.distribute(buttons, this::reg);
 
-        reg(size.bottomCenter() - 1, new HouseTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuStack.of(Material.ARROW,
                         MiniText.mm(Strings.text("menu.game-rules-menu.back")), new Lore()),
                 p -> new HouseManageMenu().open(p)));
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
     }
 
     private void commit(Player player, TextColor color, String detailKey, Object... fills) {

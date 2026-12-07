@@ -39,7 +39,7 @@ public final class StatsMenu extends ChestMenu {
         this.owner = viewerPlayer != null ? Access.can(viewerPlayer, Capability.SCRIPTING)
                 : SandboxServices.canManage(viewer, house);
         this.list = new MenuList<>(this, ChestLayouts.INSIDE,
-                key -> new StatTileButton(() -> renderStat(key), (p, c) -> onStatClick(p, key)));
+                key -> TileButton.live(() -> renderStat(key), (p, c) -> onStatClick(p, key)));
     }
 
     public void open(Player player) {
@@ -57,15 +57,15 @@ public final class StatsMenu extends ChestMenu {
         list.distribute(sortedKeys(house), this::reg);
 
         if (owner) {
-            reg(size.minus(2), new StatTileButton(this::renderManage, (p, c) -> {
+            reg(size.minus(2), TileButton.live(this::renderManage, (p, c) -> {
                 new StatManageMenu(house, 0).open(p);
             }));
         }
 
-        reg(size.bottomCenter() - 1, new StatTileButton(this::renderBack, (p, c) -> {
+        reg(size.bottomCenter() - 1, TileButton.live(this::renderBack, (p, c) -> {
             StatsEditor.BACK.accept(p);
         }));
-        reg(size.bottomCenter(), new StatTileButton(MenuBar::close, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter(), TileButton.live(MenuBar::close, (p, c) -> p.closeInventory()));
     }
 
     private ItemStack renderStat(String key) {

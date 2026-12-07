@@ -62,13 +62,13 @@ public final class HousesMenu extends ChestMenu {
                     emptyLore)));
         } else {
             for (HouseSummary summary : summaries) {
-                reg(FIRST_SLOT + summary.slot(), new HouseTileButton(
+                reg(FIRST_SLOT + summary.slot(), TileButton.any(
                         tile(summary, enterableSlots.contains(summary.slot())),
                         p -> visit(p, summary)));
             }
         }
 
-        reg(size.bottomCenter(), new HouseTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuStack.of(Material.BARRIER, MiniText.mm(Strings.text("menu.houses-menu.close")),
                         new Lore()),
                 Player::closeInventory));

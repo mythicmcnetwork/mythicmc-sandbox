@@ -92,12 +92,12 @@ public final class PlaceholderBrowserMenu extends ChestMenu {
     protected void registerButtons() {
         pagination.distribute(sortedByCategory(), (slot, entry) -> row(entry), this::reg);
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 new ItemBuilder2(Material.ARROW)
                         .name(MiniText.mm(Strings.text("menu.placeholder-browser-menu.back.name")))
                         .build(),
                 p -> new HouseManageMenu().open(p)));
-        reg(size.bottomCenter(), new DecorTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
     }
 
     private ChestButton row(Placeholders.Entry entry) {
@@ -115,7 +115,7 @@ public final class PlaceholderBrowserMenu extends ChestMenu {
 
         var item = MenuStack.of(Material.fromKey(category.icon()),
                 MiniText.mm("<" + category.colour() + ">" + token), lore);
-        return new DecorTileButton(item, player -> onClick(player, entry));
+        return TileButton.any(item, player -> onClick(player, entry));
     }
 
     /** A per-player token renders blank with a null player; the in-chat preview on click shows the real value. */

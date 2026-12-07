@@ -69,27 +69,27 @@ public final class HouseMemberEditMenu extends ChestMenu {
         int start = LADDER_ROW + (9 - ladder.size()) / 2;
         for (int i = 0; i < ladder.size(); i++) {
             MemberRole role = ladder.get(i);
-            reg(start + i, new HouseTileButton(() -> roleTile(role), p -> assign(p, role)));
+            reg(start + i, TileButton.any(() -> roleTile(role), p -> assign(p, role)));
         }
 
         Lore messageLore = new Lore();
         Strings.lines("menu.house-member-edit-menu.message.lore", "name", NameCache.nameNow(subject))
                 .forEach(messageLore::add);
-        reg(SLOT_MESSAGE, new HouseTileButton(MenuStack.of(Material.WRITABLE_BOOK,
+        reg(SLOT_MESSAGE, TileButton.any(MenuStack.of(Material.WRITABLE_BOOK,
                 MiniText.mm(Strings.text("menu.house-member-edit-menu.message.name")),
                 messageLore),
                 this::promptMessage));
 
-        reg(size.bottomCenter() - 1, new HouseTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(Strings.text("menu.house-member-edit-menu.back-to-members")), this::backToList));
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
 
         // Remove only for actual members; a live-looking button that does nothing is worse than none.
         if (house.members().isMember(subject)) {
             Lore removeLore = new Lore();
             Strings.lines("menu.house-member-edit-menu.remove.lore", "name", NameCache.nameNow(subject))
                     .forEach(removeLore::add);
-            reg(size.bottomCenter() + 1, new HouseTileButton(MenuStack.of(Material.TNT,
+            reg(size.bottomCenter() + 1, TileButton.any(MenuStack.of(Material.TNT,
                     MiniText.mm("<" + Style.DESTRUCTIVE + ">"
                             + Strings.text("menu.house-member-edit-menu.remove.name")),
                     removeLore),

@@ -67,13 +67,13 @@ public final class LinkNpcMenu extends ChestMenu {
     protected void registerButtons() {
         menuList.distribute(new ArrayList<>(npcs), this::reg);
         if (npcs.isEmpty()) {
-            reg(size.middleCenter(), new DecorTileButton(emptyTile(), player -> Sounds.fail(player)));
+            reg(size.middleCenter(), TileButton.any(emptyTile(), player -> Sounds.fail(player)));
         }
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(Strings.text("menu.link-npc-menu.back-to-hologram")),
                 player -> new HologramMenu(holo).open(player)));
-        reg(size.bottomCenter(), new DecorTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
     }
 
     private ChestButton row(Npc npc) {
@@ -98,7 +98,7 @@ public final class LinkNpcMenu extends ChestMenu {
         if (current) {
             builder.glowing();
         }
-        return new DecorTileButton(builder.build(), player -> link(player, npc));
+        return TileButton.any(builder.build(), player -> link(player, npc));
     }
 
     private void link(Player player, Npc npc) {

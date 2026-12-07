@@ -44,15 +44,15 @@ public final class HologramMenu extends ChestMenu {
     @Override
     protected void registerButtons() {
         List<ChestButton> tiles = List.of(
-                new DecorTileButton(editLinesTile(), player ->
+                TileButton.any(editLinesTile(), player ->
                         new HologramEditMenu(holo.hologram(), Strings.text("menu.hologram-menu.title"),
                                 p -> new HologramMenu(holo).open(p)).open(player)),
 
-                new DecorTileButton(appearanceTile(), player ->
+                TileButton.any(appearanceTile(), player ->
                         new HologramStyleMenu(holo.hologram(), Capability.DECOR, Strings.text("menu.hologram-menu.title"),
                                 p -> new HologramMenu(holo).open(p)).open(player)),
 
-                new DecorTileButton(locationTile(),
+                new TileButton(locationTile(),
                         player -> {
                             Sounds.success(player);
                             player.closeInventory();
@@ -61,21 +61,21 @@ public final class HologramMenu extends ChestMenu {
                         player -> new LocationMenu(Strings.text("menu.hologram-menu.location.subject"), holo, this::moveTo, Capability.DECOR,
                                 Strings.text("menu.hologram-menu.title"), p -> new HologramMenu(holo).open(p)).open(player)),
 
-                new DecorTileButton(linkTile(), this::openLinkPicker, this::unlinkOrLink),
+                new TileButton(linkTile(), this::openLinkPicker, this::unlinkOrLink),
 
-                new DecorTileButton(pickUpTile(), this::pickUp));
+                TileButton.any(pickUpTile(), this::pickUp));
         ChestLayouts.INSIDE.distribute(tiles, this::reg);
 
         // Remove sits past Close deliberately, so the destructive action is not next to the exit button.
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(Strings.text("menu.hologram-menu.back")),
                 HologramListMenu::openFor));
 
-        reg(size.bottomCenter(), new DecorTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuBar.close(),
                 Player::closeInventory));
 
-        reg(size.bottomCenter() + 1, new DecorTileButton(removeTile(), this::confirmRemove));
+        reg(size.bottomCenter() + 1, TileButton.any(removeTile(), this::confirmRemove));
     }
 
     private ItemStack appearanceTile() {

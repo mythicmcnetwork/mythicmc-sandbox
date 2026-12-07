@@ -49,58 +49,58 @@ public final class HologramStyleMenu extends ChestMenu {
     @Override
     protected void registerButtons() {
         // Gated like this menu, not the colour editor's staff-only default, or owners get "You can't open that here".
-        reg(10, new DecorTileButton(backgroundColorTile(), player ->
+        reg(10, TileButton.any(backgroundColorTile(), player ->
                 new ColorEditorMenu(Strings.text("menu.hologram-style-menu.panel-colour-label"), hologram::backgroundColor,
                         rgb -> hologram.backgroundColor(rgb),
                         () -> reopen(player), Gates.of(capability)).open(player)));
 
-        reg(11, new DecorTileButton(backgroundOpacityTile(), player ->
+        reg(11, TileButton.any(backgroundOpacityTile(), player ->
                 Editors.promptInt(player, Strings.text("menu.hologram-style-menu.panel-opacity-label"), hologram.backgroundOpacity(), 0, 255,
                         value -> {
                             hologram.backgroundOpacity(value);
                             announceOpacity(player, "menu.hologram-style-menu.panel-opacity-label", value);
                         }, () -> reopen(player))));
 
-        reg(12, new DecorTileButton(billboardTile(), player -> {
+        reg(12, TileButton.any(billboardTile(), player -> {
             hologram.billboard(next(BillboardConstraints.values(), hologram.billboard()));
             Sounds.confirm(player);
             announce(player, Msg.SUCCESS, "menu.hologram-style-menu.feedback.billboard", "value", label(hologram.billboard()));
             reopen(player);
         }));
 
-        reg(13, new DecorTileButton(textOpacityTile(), player ->
+        reg(13, TileButton.any(textOpacityTile(), player ->
                 Editors.promptInt(player, Strings.text("menu.hologram-style-menu.text-opacity-label"), hologram.textOpacity(), 0, 255,
                         value -> {
                             hologram.textOpacity(value);
                             announceOpacity(player, "menu.hologram-style-menu.text-opacity-label", value);
                         }, () -> reopen(player))));
 
-        reg(14, new DecorTileButton(alignmentTile(), player -> {
+        reg(14, TileButton.any(alignmentTile(), player -> {
             hologram.alignment(next(TextDisplayMeta.Alignment.values(), hologram.alignment()));
             Sounds.confirm(player);
             announce(player, Msg.SUCCESS, "menu.hologram-style-menu.feedback.alignment", "value", label(hologram.alignment()));
             reopen(player);
         }));
 
-        reg(15, new DecorTileButton(seeThroughTile(), player -> {
+        reg(15, TileButton.any(seeThroughTile(), player -> {
             hologram.seeThrough(!hologram.seeThrough());
             Sounds.confirm(player);
             announceToggle(player, hologram.seeThrough(), "menu.hologram-style-menu.feedback.see-through");
             reopen(player);
         }));
 
-        reg(16, new DecorTileButton(shadowTile(), player -> {
+        reg(16, TileButton.any(shadowTile(), player -> {
             hologram.textShadow(!hologram.textShadow());
             Sounds.confirm(player);
             announceToggle(player, hologram.textShadow(), "menu.hologram-style-menu.feedback.shadow");
             reopen(player);
         }));
 
-        reg(size.bottomCenter() - 1, new DecorTileButton(
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(backLabel),
                 back::accept));
 
-        reg(size.bottomCenter(), new DecorTileButton(
+        reg(size.bottomCenter(), TileButton.any(
                 MenuBar.close(),
                 Player::closeInventory));
     }

@@ -43,7 +43,7 @@ public final class ScoreboardEditorMenu extends ChestMenu {
         super(Strings.text("menu.scoreboard-editor-menu.title"));
         this.house = house;
         this.list = new MenuList<>(this, ChestLayouts.INSIDE,
-                entry -> new StatTileButton(() -> renderLine(entry), (p, c) -> onLineClick(p, entry, c)));
+                entry -> TileButton.live(() -> renderLine(entry), (p, c) -> onLineClick(p, entry, c)));
     }
 
     public void open(Player player) {
@@ -67,16 +67,16 @@ public final class ScoreboardEditorMenu extends ChestMenu {
 
         // Close keeps the centre and back its left, as everywhere; add sits one further out.
         if (lines.size() < ScoreboardConfig.MAX_LINES) {
-            reg(size.bottomCenter() - 2, new StatTileButton(this::renderAdd, (p, c) -> promptAddLine(p)));
+            reg(size.bottomCenter() - 2, TileButton.live(this::renderAdd, (p, c) -> promptAddLine(p)));
         }
 
-        reg(size.bottomCenter() - 1, new StatTileButton(this::renderBack, (p, c) -> {
+        reg(size.bottomCenter() - 1, TileButton.live(this::renderBack, (p, c) -> {
             new HouseManageMenu().open(p);
         }));
 
-        reg(size.bottomCenter(), new StatTileButton(MenuBar::close, (p, c) -> p.closeInventory()));
+        reg(size.bottomCenter(), TileButton.live(MenuBar::close, (p, c) -> p.closeInventory()));
 
-        reg(size.bottomCenter() + 1, new StatTileButton(this::renderEditTitle, (p, c) -> promptTitle(p)));
+        reg(size.bottomCenter() + 1, TileButton.live(this::renderEditTitle, (p, c) -> promptTitle(p)));
     }
 
     private ItemStack renderLine(LineEntry entry) {

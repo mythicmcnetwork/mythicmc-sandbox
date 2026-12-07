@@ -113,14 +113,14 @@ public final class HouseMembersMenu extends ChestMenu {
             pagination.distribute(entries, (slot, entry) -> new EntryButton(entry), this::reg);
         }
 
-        reg(SLOT_FILTER, new HouseTileButton(this::filterTile, this::cycleFilter));
-        reg(size.bottomCenter() - 1, new HouseTileButton(
+        reg(SLOT_FILTER, TileButton.any(this::filterTile, this::cycleFilter));
+        reg(size.bottomCenter() - 1, TileButton.any(
                 MenuBar.back(Strings.text("menu.house-members-menu.back-to-manager")),
                 p -> new HouseManageMenu().open(p)));
-        reg(size.bottomCenter(), new HouseTileButton(MenuBar.close(), Player::closeInventory));
+        reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
         Lore searchLore = new Lore();
         Strings.lines("menu.house-members-menu.search.lore").forEach(searchLore::add);
-        reg(size.bottomCenter() + 1, new HouseTileButton(MenuStack.of(Material.SPYGLASS,
+        reg(size.bottomCenter() + 1, TileButton.any(MenuStack.of(Material.SPYGLASS,
                 MiniText.mm(Strings.text("menu.house-members-menu.search.name")),
                 searchLore),
                 this::promptSearch));
