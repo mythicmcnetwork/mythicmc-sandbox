@@ -6,7 +6,7 @@ import com.mythicmc.sandboxmc.house.HouseManager;
 
 public final class ComponentsCommand extends SandboxCommands.HouseEditorCommand<GuiComponent> {
     public ComponentsCommand(Engine engine, HouseManager houses, ComponentStore components) {
-        super("gui.components-command", "not-own-sandbox", houses, components::components,
+        super("gui.components-command", houses, components::components,
                 (player, house) -> new ComponentsMenu(engine, components, house).display(player),
                 (player, house, component) -> new ComponentEditMenu(engine, house, components, component,
                         p -> new ComponentsMenu(engine, components, house).display(p)).display(player),

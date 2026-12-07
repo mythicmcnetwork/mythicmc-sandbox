@@ -96,15 +96,15 @@ public final class SandboxCommands {
 
     /**
      * {@code /<name> [id]}: the house's list editor, or the editor of one entry by id, for SCRIPTING holders in the
-     * house they stand in. Messages are {@code <keys>.players-only}, {@code .stand-in-sandbox}, {@code .<notOwnKey>}
-     * and {@code .not-found}.
+     * house they stand in. Messages are {@code <keys>.players-only}, {@code .stand-in-sandbox} and {@code .not-found};
+     * the SCRIPTING gate is the command condition.
      */
     public abstract static class HouseEditorCommand<T> extends PlayerCommand {
-        protected HouseEditorCommand(String keys, String notOwnKey, HouseManager houses,
+        protected HouseEditorCommand(String keys, HouseManager houses,
                                      Function<House, Map<String, T>> entries, BiConsumer<Player, House> openList,
                                      EntryOpener<T> openEntry, String name, String... aliases) {
             super(Gates.of(Capability.SCRIPTING), keys + ".players-only", player -> {
-                House house = scriptingHouse(houses, player, keys, notOwnKey);
+                House house = houseOrSay(houses, player, keys);
                 if (house != null) openList.accept(player, house);
             }, name, aliases);
             ArgumentWord idArg = ArgumentType.Word("id");
@@ -120,7 +120,7 @@ public final class SandboxCommands {
                     Msg.cant(sender, Strings.text(keys + ".players-only"));
                     return;
                 }
-                House house = scriptingHouse(houses, player, keys, notOwnKey);
+                House house = houseOrSay(houses, player, keys);
                 if (house == null) return;
                 String id = ctx.get(idArg);
                 T entry = entries.apply(house).get(id);
@@ -132,15 +132,10 @@ public final class SandboxCommands {
             }, idArg);
         }
 
-        private static House scriptingHouse(HouseManager houses, Player player, String keys, String notOwnKey) {
+        private static House houseOrSay(HouseManager houses, Player player, String keys) {
             House house = houses.byInstance(player.getInstance());
             if (house == null) {
                 Msg.cant(player, Strings.text(keys + ".stand-in-sandbox"));
-                return null;
-            }
-            if (!Access.can(player, Capability.SCRIPTING)) {
-                Msg.cant(player, Strings.text(keys + "." + notOwnKey));
-                return null;
             }
             return house;
         }

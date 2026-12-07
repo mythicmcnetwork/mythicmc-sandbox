@@ -4,7 +4,6 @@ import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.audit.AuditAction;
 import com.mythicmc.sandboxmc.audit.AuditLog;
 import com.mythicmc.sandboxmc.audit.SelfAudited;
-import com.mythicmc.sandboxmc.permission.Access;
 import com.mythicmc.sandboxmc.permission.Capability;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.text.Strings;
@@ -41,22 +40,12 @@ public final class GameModeCommand extends Command implements Gated, SelfAudited
     }
 
     private static GameMode byNumber(int n) {
-        return switch (n) {
-            case 0 -> GameMode.SURVIVAL;
-            case 1 -> GameMode.CREATIVE;
-            case 2 -> GameMode.ADVENTURE;
-            case 3 -> GameMode.SPECTATOR;
-            default -> null;
-        };
+        return n >= 0 && n < GameMode.values().length ? GameMode.values()[n] : null;
     }
 
     private static void apply(net.minestom.server.command.CommandSender sender, GameMode mode) {
         if (!(sender instanceof Player player)) {
             Msg.cant(sender, Strings.text("command.game-mode-command.player-only"));
-            return;
-        }
-        if (!Access.can(player, Capability.CHANGE_GAMEMODE)) {
-            Msg.cant(player, Strings.text("command.game-mode-command.not-own-sandbox"));
             return;
         }
         player.setGameMode(mode);
