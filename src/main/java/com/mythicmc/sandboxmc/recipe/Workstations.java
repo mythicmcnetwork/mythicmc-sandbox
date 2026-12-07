@@ -80,6 +80,34 @@ public final class Workstations {
 
     private Workstations() {}
 
+    /** The three block stations: recipe type, block, window, title key, input slots, output slot, grid width, take sound. */
+    private enum Station {
+        CRAFTING("crafting", "crafting_table", InventoryType.CRAFTING, "crafting", new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}, 0, 3, null),
+        STONECUTTING("stonecutting", "stonecutter", InventoryType.STONE_CUTTER, "stonecutter", new int[]{0}, 1, 1, SoundEvent.UI_STONECUTTER_TAKE_RESULT),
+        SMITHING("smithing", "smithing_table", InventoryType.SMITHING, "upgrade", new int[]{0, 1, 2}, 3, 1, SoundEvent.BLOCK_SMITHING_TABLE_USE);
+
+        final String type, block, title;
+        final InventoryType window;
+        final int[] inputs;
+        final int output, width;
+        final SoundEvent sound;
+
+        Station(String type, String block, InventoryType window, String title, int[] inputs, int output, int width, SoundEvent sound) {
+            this.type = type; this.block = block; this.window = window; this.title = title;
+            this.inputs = inputs; this.output = output; this.width = width; this.sound = sound;
+        }
+
+        static Station byBlock(String block) {
+            for (Station station : values()) if (station.block.equals(block)) return station;
+            return null;
+        }
+
+        static Station byType(String type) {
+            for (Station station : values()) if (station.type.equals(type)) return station;
+            throw new IllegalStateException("No workstation for recipe type " + type);
+        }
+    }
+
     /** Register before PlotBoundary: a disconnect must return a table's inputs before the inventory is banked. */
     public static void register(GlobalEventHandler events, HouseManager houseManager) {
         if (houses != null) return;
@@ -158,34 +186,18 @@ public final class Workstations {
         // Registered before RegionEnforcement, so the region's Interact property is checked here.
         if (com.mythicmc.sandboxmc.region.RegionEnforcement.interactOff(player, event.getInstance(), event.getBlockPosition())) return;
         if (player.isSneaking() && (!player.getItemInMainHand().isAir() || !player.getItemInOffHand().isAir())) return;
-        String type = switch (event.getBlock().key().value()) {
-            case "crafting_table" -> "crafting";
-            case "stonecutter" -> "stonecutting";
-            case "smithing_table" -> "smithing";
-            default -> null;
-        };
-        if (type == null) return;
+        Station station = Station.byBlock(event.getBlock().key().value());
+        if (station == null) return;
         event.setCancelled(true);
         event.setBlockingItemUse(true);
         player.closeInventory();
-        var session = station(type, event.getInstance(), event.getBlockPosition());
+        var inventory = new Inventory(station.window, Component.translatable("container." + station.title));
+        var session = new Session(inventory, station.type, station.inputs, station.output, station.width,
+                event.getInstance(), event.getBlockPosition());
         if (player.openInventory((Inventory) session.inventory)) {
             OPENED.put(player.getUuid(), session);
             refresh(session);
         }
-    }
-
-    private static Session station(String type, Instance instance, BlockVec at) {
-        var inventoryType = switch (type) {
-            case "crafting" -> InventoryType.CRAFTING;
-            case "stonecutting" -> InventoryType.STONE_CUTTER;
-            default -> InventoryType.SMITHING;
-        };
-        String title = switch (type) { case "crafting" -> "crafting"; case "stonecutting" -> "stonecutter"; default -> "upgrade"; };
-        var inventory = new Inventory(inventoryType, Component.translatable("container." + title));
-        int[] inputs = switch (type) { case "crafting" -> new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9}; case "smithing" -> new int[]{0, 1, 2}; default -> new int[]{0}; };
-        int output = switch (type) { case "crafting" -> 0; case "stonecutting" -> 1; default -> 3; };
-        return new Session(inventory, type, inputs, output, type.equals("crafting") ? 3 : 1, instance, at);
     }
 
     private static void refresh(Session session) {
@@ -214,9 +226,8 @@ public final class Workstations {
         for (var player : instance.getPlayers()) {
             var session = OPENED.get(player.getUuid());
             if (session == null) continue;
-            boolean stationGone = !session.instance.getBlock(session.position).key().value().equals(switch (session.type) {
-                case "crafting" -> "crafting_table"; case "stonecutting" -> "stonecutter"; default -> "smithing_table";
-            });
+            boolean stationGone = !session.instance.getBlock(session.position).key().value()
+                    .equals(Station.byType(session.type).block);
             if (!playing(player) || session.instance != instance || player.getOpenInventory() != session.inventory || stationGone
                     || player.getPosition().distanceSquared(session.position.add(.5, .5, .5)) > 64) {
                 player.closeInventory();
@@ -320,14 +331,8 @@ public final class Workstations {
                 else if (!remainder.isAir()) returnItem(player, remainder);
                 session.inventory.setItemStack(slot, left);
             }
-            if (session.position != null) {
-                SoundEvent sound = switch (session.type) {
-                    case "smithing" -> SoundEvent.BLOCK_SMITHING_TABLE_USE;
-                    case "stonecutting" -> SoundEvent.UI_STONECUTTER_TAKE_RESULT;
-                    default -> null;
-                };
-                if (sound != null) session.instance.playSound(Sound.sound(sound, Sound.Source.BLOCK, 1, 1), session.position);
-            }
+            SoundEvent sound = session.position == null ? null : Station.byType(session.type).sound;
+            if (sound != null) session.instance.playSound(Sound.sound(sound, Sound.Source.BLOCK, 1, 1), session.position);
             session.last = List.of();
             refresh(session);
         }
