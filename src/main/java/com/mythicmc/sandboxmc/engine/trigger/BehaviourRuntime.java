@@ -86,7 +86,7 @@ public final class BehaviourRuntime {
             return;
         }
         for (Behaviour behaviour : behaviours(npc)) {
-            if (isTrigger(behaviour, OnAttackTrigger.ID)) {
+            if (isTrigger(behaviour, Triggers.ON_ATTACK)) {
                 fire(npc, behaviour, player);
             }
         }
@@ -97,7 +97,7 @@ public final class BehaviourRuntime {
             return;
         }
         for (Behaviour behaviour : behaviours(npc)) {
-            if (isTrigger(behaviour, OnSpawnTrigger.ID)) {
+            if (isTrigger(behaviour, Triggers.ON_SPAWN)) {
                 fire(npc, behaviour, null);
             }
         }
@@ -113,7 +113,7 @@ public final class BehaviourRuntime {
         }
         try {
             for (Behaviour behaviour : behaviours(npc)) {
-                if (isTrigger(behaviour, OnArriveTrigger.ID)) {
+                if (isTrigger(behaviour, Triggers.ON_ARRIVE)) {
                     fire(npc, behaviour, null);
                 }
             }
@@ -138,11 +138,11 @@ public final class BehaviourRuntime {
 
             List<Behaviour> behaviours = behaviours(npc);
             for (Behaviour behaviour : behaviours) {
-                if (isTrigger(behaviour, IntervalTrigger.ID)) {
+                if (isTrigger(behaviour, Triggers.INTERVAL)) {
                     // Floor so a ticks=1 (or 0) behaviour can't run its whole chain every tick on every
                     // NPC.
-                    long every = Math.max(IntervalTrigger.MIN_TICKS,
-                            readLong(behaviour.trigger.params, "ticks", IntervalTrigger.DEFAULT_TICKS));
+                    long every = Math.max(Triggers.MIN_TICKS,
+                            readLong(behaviour.trigger.params, "ticks", Triggers.DEFAULT_TICKS));
                     if (now % every == 0) {
                         fire(npc, behaviour, null);
                     }
@@ -160,12 +160,12 @@ public final class BehaviourRuntime {
     private static void handleProximity(Npc npc, State state, List<Behaviour> behaviours) {
         Instance instance = npc.getInstance();
         for (Behaviour behaviour : behaviours) {
-            boolean enter = isTrigger(behaviour, ProximityEnterTrigger.ID);
-            boolean leave = isTrigger(behaviour, ProximityLeaveTrigger.ID);
+            boolean enter = isTrigger(behaviour, Triggers.PROXIMITY_ENTER);
+            boolean leave = isTrigger(behaviour, Triggers.PROXIMITY_LEAVE);
             if (!enter && !leave) {
                 continue;
             }
-            double range = readDouble(behaviour.trigger.params, "range", ProximityEnterTrigger.DEFAULT_RANGE);
+            double range = readDouble(behaviour.trigger.params, "range", Triggers.DEFAULT_RANGE);
             double rangeSq = range * range;
 
             Set<UUID> nowInside = new HashSet<>();
