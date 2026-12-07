@@ -13,7 +13,6 @@ import com.mythicmc.sandboxmc.menu.Style;
 import com.mythicmc.sandboxmc.permission.Capability;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.region.RegionBox;
-import com.mythicmc.sandboxmc.sign.SignInput;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import com.mythicmc.sandboxmc.worldedit.WorldEdit;
@@ -27,13 +26,12 @@ import java.util.UUID;
 
 public final class DecorationsMenu extends PaginatedMenu<DecorationManifest> {
 
-    private static final int ROWS = 6;
     private static final String NAME = "#7be05d";
 
     private final UUID viewer;
 
     public DecorationsMenu(Player player, int page) {
-        super(ROWS, Style.TITLE + Style.smallCaps(Strings.text("worldgen.decorations-menu.title")),
+        super(6, Style.TITLE + Style.smallCaps(Strings.text("worldgen.decorations-menu.title")),
                 new ArrayList<>(SandboxServices.decorations().list(player.getUuid())), page);
         this.viewer = player.getUuid();
     }
@@ -60,7 +58,7 @@ public final class DecorationsMenu extends PaginatedMenu<DecorationManifest> {
         lore.add(Style.LORE + Strings.text("worldgen.decorations-menu.rarity", "rarity", rarityLabel(meta.placement)));
         lore.add("");
         lore.add(Style.CTA + Style.smallCaps(Strings.text("worldgen.decorations-menu.manage")));
-        return new ItemBuilder(Material.fromKey("minecraft:oak_sapling"))
+        return new ItemBuilder(Material.OAK_SAPLING)
                 .name(NAME + Style.smallCaps(meta.name)).lore(lore).build();
     }
 
@@ -85,7 +83,7 @@ public final class DecorationsMenu extends PaginatedMenu<DecorationManifest> {
     @Override
     protected void onLayout(int placedOnThisPage) {
         if (placedOnThisPage < perPage()) {
-            setButton(contentSlot(placedOnThisPage), new ItemBuilder(Material.fromKey("minecraft:lime_dye"))
+            setButton(contentSlot(placedOnThisPage), new ItemBuilder(Material.LIME_DYE)
                             .name("#7be05d" + Style.smallCaps(Strings.text("worldgen.decorations-menu.save-selection")))
                             .lore(Style.LORE + Strings.text("worldgen.decorations-menu.select-corners"),
                                     Style.LORE + Strings.text("worldgen.decorations-menu.save-entities-logic"),
@@ -99,9 +97,10 @@ public final class DecorationsMenu extends PaginatedMenu<DecorationManifest> {
                     this::promptSave);
         }
 
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text("worldgen.decorations-menu.back"))).build(),
-                p -> { Sounds.click(p); new HouseManageMenu().open(p); });
+        setBack(GeneratorEditorMenu.backItem(Strings.text("worldgen.decorations-menu.back")), p -> {
+            Sounds.click(p);
+            new HouseManageMenu().open(p);
+        });
     }
 
     private void promptSave(Player player) {
@@ -130,7 +129,7 @@ public final class DecorationsMenu extends PaginatedMenu<DecorationManifest> {
             reopen(player);
             return;
         }
-        SignInput.open(player, List.of("", "↑ ↑ ↑ ↑ ↑", Style.smallCaps(Strings.text("worldgen.decorations-menu.decoration-name")), ""), name -> {
+        GeneratorEditorMenu.sign(player, "", Strings.text("worldgen.decorations-menu.decoration-name"), name -> {
             String trimmed = name.trim();
             if (trimmed.isEmpty()) {
                 Sounds.fail(player);

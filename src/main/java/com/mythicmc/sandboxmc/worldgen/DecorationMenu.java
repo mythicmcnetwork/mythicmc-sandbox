@@ -11,7 +11,6 @@ import com.mythicmc.sandboxmc.menu.Menu;
 import com.mythicmc.sandboxmc.menu.Style;
 import com.mythicmc.sandboxmc.permission.Capability;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
-import com.mythicmc.sandboxmc.sign.SignInput;
 import com.mythicmc.sandboxmc.sound.Sounds;
 import com.mythicmc.sandboxmc.text.Msg;
 import net.minestom.server.entity.Player;
@@ -53,7 +52,7 @@ public final class DecorationMenu extends Menu {
         info.add(Style.LORE + Strings.text("worldgen.decoration-menu.entities", "count", deco.bundle.entities.size()));
         info.add(Style.LORE + Strings.text("worldgen.decoration-menu.dialogues-functions", "dialogues", deco.bundle.dialogues.size(), "functions", deco.bundle.functions.size()));
         info.add(Style.LORE + Strings.text("worldgen.decoration-menu.by", "author", meta.authorName));
-        setItem(SLOT_INFO, new ItemBuilder(Material.fromKey("minecraft:oak_sapling"))
+        setItem(SLOT_INFO, new ItemBuilder(Material.OAK_SAPLING)
                 .name("#7be05d" + Style.smallCaps(meta.name)).lore(info).build());
 
         setButton(SLOT_PLACEMENT, button("minecraft:filled_map", "#54b4f0", Strings.text("worldgen.decoration-menu.placement"),
@@ -69,11 +68,12 @@ public final class DecorationMenu extends Menu {
                 List.of(Strings.text("worldgen.decoration-menu.delete-desc-1"), Strings.text("worldgen.decoration-menu.delete-desc-2")), Strings.text("worldgen.decoration-menu.click-delete")),
                 this::doDelete);
 
-        setBack(new ItemBuilder(Material.fromKey("minecraft:arrow"))
-                        .name(Style.NAV + Style.smallCaps(Strings.text("worldgen.decoration-menu.back"))).build(),
-                p -> { Sounds.click(p); back.accept(p); });
-        setClose(new ItemBuilder(Material.fromKey("minecraft:barrier"))
-                .name(Style.DESTRUCTIVE + Style.smallCaps(Strings.text("worldgen.decoration-menu.close"))).build(), Player::closeInventory);
+        setBack(GeneratorEditorMenu.backItem(Strings.text("worldgen.decoration-menu.back")), p -> {
+            Sounds.click(p);
+            back.accept(p);
+        });
+        setClose(new ItemBuilder(Material.BARRIER).name(Style.DESTRUCTIVE + Style.smallCaps(Strings.text("worldgen.decoration-menu.close"))).build(),
+                Player::closeInventory);
     }
 
     private static ItemStack button(String materialKey, String color, String label,
@@ -86,7 +86,7 @@ public final class DecorationMenu extends Menu {
     }
 
     private void doRename(Player player) {
-        SignInput.open(player, List.of("", "↑ ↑ ↑ ↑ ↑", Style.smallCaps(Strings.text("worldgen.decoration-menu.new-name")), ""), name -> {
+        GeneratorEditorMenu.sign(player, "", Strings.text("worldgen.decoration-menu.new-name"), name -> {
             String trimmed = name.trim();
             if (trimmed.isEmpty()) {
                 Sounds.fail(player);
@@ -104,7 +104,7 @@ public final class DecorationMenu extends Menu {
     }
 
     private void doDelete(Player player) {
-        ItemStack question = new ItemBuilder(Material.fromKey("minecraft:lava_bucket"))
+        ItemStack question = new ItemBuilder(Material.LAVA_BUCKET)
                 .name(Style.DESTRUCTIVE + Style.smallCaps(Strings.text("worldgen.decoration-menu.delete-name")))
                 .lore(Style.LORE + Strings.text("worldgen.decoration-menu.deletes-name", "name", Style.smallCaps(deco.manifest.name)),
                         Style.LORE + Strings.text("worldgen.decoration-menu.from-library"))
