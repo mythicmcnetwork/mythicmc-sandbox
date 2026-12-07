@@ -117,7 +117,7 @@ public final class SandboxManageMenu extends ChestMenu {
     }
 
     private static String t(String key, Object... fills) {
-        return t("" + key, fills);
+        return Strings.text("menu.sandbox-manage-menu." + key, fills);
     }
 
     private HouseSettings settings() {
