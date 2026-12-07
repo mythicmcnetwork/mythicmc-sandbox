@@ -85,7 +85,7 @@ public final class VisitorSettingsMenu extends ChestMenu {
     }
 
     private static Lore toggleLore(String descriptionKey, boolean on) {
-        return MenuBar.lines(Strings.lines(descriptionKey).toArray(String[]::new))
+        return MenuBar.block(descriptionKey)
                 .addEmpty()
                 .add(Strings.text(on ? "menu.visitor-settings-menu.currently-on" : "menu.visitor-settings-menu.currently-off"))
                 .addEmpty()

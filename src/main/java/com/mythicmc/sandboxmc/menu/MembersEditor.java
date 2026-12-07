@@ -141,7 +141,7 @@ public final class MembersEditor extends ChestMenu {
         reg(size.bottomCenter(), TileButton.any(MenuBar.close(), Player::closeInventory));
         reg(size.bottomCenter() + 1, TileButton.any(MenuBar.tile(Material.SPYGLASS,
                 Strings.text("menu.house-members-menu.search.name"),
-                MenuBar.lines(Strings.lines("menu.house-members-menu.search.lore").toArray(String[]::new))),
+                MenuBar.block("menu.house-members-menu.search.lore")),
                 this::promptSearch));
     }
 

@@ -56,6 +56,11 @@ final class MenuBar {
         return append(new Lore().wrap(description), lines);
     }
 
+    /** The multi-line string {@code key}, then {@link #lines}. */
+    static Lore block(String key, String... lines) {
+        return append(lines(Strings.lines(key).toArray(String[]::new)), lines);
+    }
+
     private static Lore append(Lore lore, String... lines) {
         for (String line : lines) {
             if (line.isEmpty()) {
