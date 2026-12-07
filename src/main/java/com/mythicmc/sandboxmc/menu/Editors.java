@@ -5,6 +5,7 @@ import com.mythicmc.sandboxmc.sound.Sounds;
 import net.minestom.server.entity.Player;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 
@@ -15,28 +16,21 @@ public final class Editors {
 
     public static void promptInt(Player player, String label, int current, int min, int max,
                                  IntConsumer set, Runnable reopen) {
-        SignInput.open(player, prompt(String.valueOf(current), label), text -> {
-            String trimmed = text == null ? "" : text.trim();
-            try {
-                int parsed = Integer.parseInt(trimmed);
-                int clamped = Math.max(min, Math.min(max, parsed));
-                set.accept(clamped);
-                Sounds.success(player);
-            } catch (NumberFormatException e) {
-                Sounds.fail(player);
-            }
-            reopen.run();
-        });
+        ask(player, prompt(String.valueOf(current), label),
+                text -> set.accept(Math.max(min, Math.min(max, Integer.parseInt(text)))), reopen);
     }
 
     public static void promptDouble(Player player, String label, double current, double min, double max,
                                     DoubleConsumer set, Runnable reopen) {
-        SignInput.open(player, prompt(trim(current), label), text -> {
-            String trimmed = text == null ? "" : text.trim();
+        ask(player, prompt(trim(current), label),
+                text -> set.accept(Math.max(min, Math.min(max, Double.parseDouble(text)))), reopen);
+    }
+
+    /** Applies the typed text, or plays the fail sound when it is not a number; reopens either way. */
+    private static void ask(Player player, List<String> lines, Consumer<String> apply, Runnable reopen) {
+        SignInput.open(player, lines, text -> {
             try {
-                double parsed = Double.parseDouble(trimmed);
-                double clamped = Math.max(min, Math.min(max, parsed));
-                set.accept(clamped);
+                apply.accept(text == null ? "" : text.trim());
                 Sounds.success(player);
             } catch (NumberFormatException e) {
                 Sounds.fail(player);
