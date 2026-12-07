@@ -69,20 +69,15 @@ public final class ItemEditMenu extends ChestMenu {
     }
 
     private ChestButton row(ItemProperty prop) {
-        boolean set = prop.isSet(draft);
-        Component name = MiniText.mm("<" + prop.color() + ">" + prop.label());
-
+        boolean set = prop.isSet().test(draft);
         Lore lore = new Lore();
-        if (set) {
-            String value = prop.valueText(draft);
-            if (value == null || value.isEmpty()) {
-                lore.add(Strings.text("menu.item-edit-menu.row.value-blank"));
-            } else {
-                lore.add(MiniText.mm(Strings.text("menu.item-edit-menu.row.value-prefix"))
-                        .append(Component.text(value)));
-            }
-        } else {
+        if (!set) {
             lore.add(Strings.text("menu.item-edit-menu.row.not-set"));
+        } else if (prop.value().apply(draft).isEmpty()) {
+            lore.add(Strings.text("menu.item-edit-menu.row.value-blank"));
+        } else {
+            lore.add(MiniText.mm(Strings.text("menu.item-edit-menu.row.value-prefix"))
+                    .append(Component.text(prop.value().apply(draft))));
         }
         lore.addEmpty();
         lore.add(Strings.text("menu.item-edit-menu.row.edit-cta"));
@@ -90,14 +85,14 @@ public final class ItemEditMenu extends ChestMenu {
             lore.add(Strings.text("menu.item-edit-menu.row.clear-cta"));
         }
 
-        ItemStack item = MenuStack.of(prop.icon(), name, lore);
+        ItemStack item = MenuStack.of(prop.icon(), MiniText.mm("<" + prop.color() + ">" + prop.label()), lore);
         return new TileButton(item,
-                player -> prop.edit(player, draft, () -> reopen(player)),
+                player -> prop.edit().edit(player, draft, () -> reopen(player)),
                 player -> {
-                    if (prop.optional() && prop.isSet(draft)) {
-                        prop.clear(player, draft, () -> reopen(player));
+                    if (prop.optional() && prop.isSet().test(draft)) {
+                        ItemProperties.clear(player, draft, prop, () -> reopen(player));
                     } else {
-                        prop.edit(player, draft, () -> reopen(player));
+                        prop.edit().edit(player, draft, () -> reopen(player));
                     }
                 });
     }

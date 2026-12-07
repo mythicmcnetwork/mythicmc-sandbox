@@ -3,29 +3,31 @@ package com.mythicmc.sandboxmc.menu;
 import com.mythicmc.sandboxmc.item.ItemDraft;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.Material;
+import org.jetbrains.annotations.Nullable;
 
-public interface ItemProperty {
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
-    String label();
+/** One row of the item editor. A null {@code clear} marks a required property: right-click edits it instead. */
+record ItemProperty(String label, String iconKey, String color, Predicate<Material> scope,
+                    Predicate<ItemDraft> isSet, Function<ItemDraft, String> value, Editor edit,
+                    @Nullable Consumer<ItemDraft> clear) {
 
-    Material icon();
-
-    String color();
-
-    default boolean appliesTo(Material material) {
-        return true;
+    @FunctionalInterface
+    interface Editor {
+        void edit(Player player, ItemDraft draft, Runnable reopen);
     }
 
-    boolean isSet(ItemDraft draft);
-
-    String valueText(ItemDraft draft);
-
-    default boolean optional() {
-        return true;
+    Material icon() {
+        return Material.fromKey(iconKey);
     }
 
-    void edit(Player player, ItemDraft draft, Runnable reopen);
+    boolean optional() {
+        return clear != null;
+    }
 
-    default void clear(Player player, ItemDraft draft, Runnable reopen) {
+    ItemProperty only(Predicate<Material> materials) {
+        return new ItemProperty(label, iconKey, color, materials, isSet, value, edit, clear);
     }
 }
