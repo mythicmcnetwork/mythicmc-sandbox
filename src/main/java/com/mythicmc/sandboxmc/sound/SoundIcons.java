@@ -5,61 +5,39 @@ import net.minestom.server.item.Material;
 import java.util.Map;
 
 /**
- * Maps a sound key to an inventory item for note tiles: note-block instruments wear the block that produces them in
- * vanilla, anything else falls back to a note block (jukebox for music).
+ * Maps a sound key to a tile item: note-block instruments wear the block that produces them in vanilla, music a
+ * jukebox, bells a bell, anything else a note block.
  */
 public final class SoundIcons {
 
-    private static final Material FALLBACK = Material.NOTE_BLOCK;
-    private static final Material MUSIC = Material.JUKEBOX;
-
-    private static final Map<String, String> INSTRUMENTS = Map.ofEntries(
-            Map.entry("harp", "minecraft:note_block"),
-            Map.entry("bass", "minecraft:oak_planks"),
-            Map.entry("basedrum", "minecraft:stone"),
-            Map.entry("snare", "minecraft:sand"),
-            Map.entry("hat", "minecraft:glass"),
-            Map.entry("bell", "minecraft:gold_block"),
-            Map.entry("chime", "minecraft:packed_ice"),
-            Map.entry("flute", "minecraft:clay"),
-            Map.entry("guitar", "minecraft:white_wool"),
-            Map.entry("xylophone", "minecraft:bone_block"),
-            Map.entry("iron_xylophone", "minecraft:iron_block"),
-            Map.entry("cow_bell", "minecraft:soul_sand"),
-            Map.entry("didgeridoo", "minecraft:pumpkin"),
-            Map.entry("bit", "minecraft:emerald_block"),
-            Map.entry("banjo", "minecraft:hay_block"),
-            Map.entry("pling", "minecraft:glowstone"));
+    private static final Map<String, Material> INSTRUMENTS = Map.ofEntries(
+            Map.entry("harp", Material.NOTE_BLOCK),
+            Map.entry("bass", Material.OAK_PLANKS),
+            Map.entry("basedrum", Material.STONE),
+            Map.entry("snare", Material.SAND),
+            Map.entry("hat", Material.GLASS),
+            Map.entry("bell", Material.GOLD_BLOCK),
+            Map.entry("chime", Material.PACKED_ICE),
+            Map.entry("flute", Material.CLAY),
+            Map.entry("guitar", Material.WHITE_WOOL),
+            Map.entry("xylophone", Material.BONE_BLOCK),
+            Map.entry("iron_xylophone", Material.IRON_BLOCK),
+            Map.entry("cow_bell", Material.SOUL_SAND),
+            Map.entry("didgeridoo", Material.PUMPKIN),
+            Map.entry("bit", Material.EMERALD_BLOCK),
+            Map.entry("banjo", Material.HAY_BLOCK),
+            Map.entry("pling", Material.GLOWSTONE));
 
     private SoundIcons() {
     }
 
     public static Material iconFor(String key) {
-        if (key == null || key.isBlank()) {
-            return FALLBACK;
-        }
-        int colon = key.indexOf(':');
-        String path = colon >= 0 ? key.substring(colon + 1) : key;
-
+        String path = key == null ? "" : key.substring(key.indexOf(':') + 1);
         int noteAt = path.indexOf("note_block.");
         if (noteAt >= 0) {
-            String instrument = path.substring(noteAt + "note_block.".length());
-            String iconKey = INSTRUMENTS.get(instrument);
-            if (iconKey != null) {
-                Material mapped = Material.fromKey(iconKey);
-                if (mapped != null) {
-                    return mapped;
-                }
-            }
-            return FALLBACK;
+            return INSTRUMENTS.getOrDefault(path.substring(noteAt + "note_block.".length()), Material.NOTE_BLOCK);
         }
-        if (path.contains("music") || path.contains("record")) {
-            return MUSIC;
-        }
-        if (path.contains("bell")) {
-            Material bell = Material.fromKey("minecraft:bell");
-            return bell != null ? bell : FALLBACK;
-        }
-        return FALLBACK;
+        return path.contains("music") || path.contains("record") ? Material.JUKEBOX
+                : path.contains("bell") ? Material.BELL : Material.NOTE_BLOCK;
     }
 }

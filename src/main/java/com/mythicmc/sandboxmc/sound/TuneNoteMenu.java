@@ -1,37 +1,31 @@
 package com.mythicmc.sandboxmc.sound;
 
-import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
-import com.mythicmc.sandboxmc.core.gui.ButtonClick;
-import com.mythicmc.sandboxmc.core.gui.ChestButton;
 import com.mythicmc.sandboxmc.core.gui.ChestSize;
-import com.mythicmc.sandboxmc.core.gui.signui.SignUX;
-import com.mythicmc.sandboxmc.core.gui.util.Lore;
-import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
-import com.mythicmc.sandboxmc.core.gui.support.MiniText;
-import com.mythicmc.sandboxmc.text.Strings;
-import com.mythicmc.sandboxmc.permission.Capability;
 import com.mythicmc.sandboxmc.core.gui.MenuGate;
+import com.mythicmc.sandboxmc.core.gui.signui.SignUX;
+import com.mythicmc.sandboxmc.core.gui.support.MiniText;
+import com.mythicmc.sandboxmc.core.gui.util.Lore;
+import com.mythicmc.sandboxmc.permission.Capability;
+import com.mythicmc.sandboxmc.permission.Gates;
+import com.mythicmc.sandboxmc.text.Strings;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoublePredicate;
 import java.util.function.Function;
 
 /**
- * Edits one note of a tune in place (sound, pitch via {@link NotePicker} or raw 0.5-2.0, volume, category, gap before
- * the next). Nothing is written to a library until the studio's Apply.
+ * Edits one note of a tune in place (sound, pitch, volume, category, gap before the next). Nothing is written to a
+ * library until the studio's Apply.
  */
 public final class TuneNoteMenu extends ChestMenu {
 
-    private static final String C_SOUND = "#4FD6E0";
-    private static final String C_CATEGORY = "#F57AB0";
-    private static final String C_PITCH = "#B06BFF";
-    private static final String C_VOLUME = "#9BE86B";
-    private static final String C_DELAY = "#9FB4FF";
-    private static final String C_PREVIEW = "#FCCA56";
+    private static final String KEYS = "sound.tune-note-menu";
 
     private final Tune tune;
     private final int index;
@@ -42,194 +36,88 @@ public final class TuneNoteMenu extends ChestMenu {
         this.tune = tune;
         this.index = index;
         this.back = back;
-        setTitleFunction(player -> MiniText.mm(Strings.text(player, "sound.tune-note-menu.title", "index", index + 1)));
+        setTitleFunction(player -> MiniText.mm(text(player, "title", "index", index + 1)));
     }
 
-    private TuneStep step() {
-        return index >= 0 && index < tune.steps.size() ? tune.steps.get(index) : null;
+    private static String text(Player player, String key, Object... args) {
+        return Strings.text(player, KEYS + "." + key, args);
     }
 
     @Override
     protected void registerButtons() {
-        // Back/Close first, so even the "note is gone" case below has an escape.
-        reg(size.bottomCenter() - 1, SoundUi.back("Sound Studio", back));
+        reg(size.bottomCenter() - 1, SoundUi.back("sound-studio", back));
         reg(size.bottomCenter(), SoundUi.close());
-
-        TuneStep step = step();
-        if (step == null) {
+        if (index < 0 || index >= tune.steps.size()) {
             // The note was deleted underneath us: leave just Back/Close so the player isn't trapped.
             return;
         }
+        TuneStep step = tune.steps.get(index);
 
-        reg(10, new TunesMenu.ViewerButton(p -> soundButton(step, p), p -> SoundPicker.open(p, step, this::reopen)));
-        reg(11, new TunesMenu.ViewerButton(p -> pitchButton(step, p), p -> NotePicker.open(p, step, this::reopen), this::editRawPitch));
-        reg(16, new TunesMenu.ViewerButton(p -> categoryButton(step, p), p -> SourcePicker.open(p, step, this::reopen)));
-        reg(12, new TunesMenu.ViewerButton(p -> volumeButton(step, p), this::editVolume));
-        reg(13, new TunesMenu.ViewerButton(p -> delayButton(step, p), this::editDelay));
-        reg(14, new TunesMenu.ViewerButton(p -> previewButton(step, p), p -> p.playSound(step.toSound())));
-        reg(15, new TunesMenu.ViewerButton(p -> deleteButton(p), this::confirmDelete));
+        reg(10, SoundUi.button(p -> tile(p, SoundIcons.iconFor(step.sound), "<#4FD6E0>", "sound", l -> l
+                .add(text(p, "sound.description")).addEmpty()
+                .add(text(p, "now", "value", SoundPicker.prettyName(step.sound))).addEmpty()
+                .add(text(p, "sound.cta"))), p -> SoundPicker.open(p, step, this::reopen)));
+        reg(11, SoundUi.button(p -> tile(p, Material.NOTE_BLOCK, "<#B06BFF>", "pitch", l -> l
+                .add(text(p, "pitch.description")).addEmpty()
+                .add(text(p, "now-pitch", "note", Notes.nameFor(step.pitch), "pitch", SoundUi.trim(step.pitch))).addEmpty()
+                .add(text(p, "pitch.pick-cta")).add(text(p, "pitch.raw-cta"))),
+                p -> StepPicker.notes(p, step, this::reopen),
+                p -> editNumber(p, "pitch", SoundUi.trim(step.pitch), v -> v >= 0.5 && v <= 2.0, v -> step.pitch = (float) v)));
+        reg(12, SoundUi.button(p -> tile(p, Material.BELL, "<#9BE86B>", "volume", l -> l
+                .add(text(p, "volume.description")).add(text(p, "volume.range")).addEmpty()
+                .add(text(p, "now", "value", SoundUi.trim(step.volume))).addEmpty()
+                .add(text(p, "volume.cta"))),
+                p -> editNumber(p, "volume", SoundUi.trim(step.volume), v -> v > 0 && v <= 10, v -> step.volume = (float) v)));
+        reg(13, SoundUi.button(p -> tile(p, Material.CLOCK, "<#9FB4FF>", "delay", l -> l
+                .add(text(p, "delay.description")).add(text(p, "delay.explanation")).addEmpty()
+                .add(text(p, "delay.current", "ticks", step.delay)).addEmpty()
+                .add(text(p, "delay.cta"))),
+                p -> editNumber(p, "delay", String.valueOf(step.delay), v -> v == Math.rint(v) && v >= 0 && v <= 200,
+                        v -> step.delay = (int) v)));
+        reg(14, SoundUi.button(p -> tile(p, Material.JUKEBOX, "<#FCCA56>", "preview", l -> l
+                .add(text(p, "preview.description")).addEmpty().add(text(p, "preview.cta"))), p -> p.playSound(step.toSound())));
+        reg(15, SoundUi.button(p -> tile(p, Material.TNT, "<red>", "delete", l -> l
+                .add(text(p, "delete.description")).addEmpty().add(text(p, "delete.cta"))), this::confirmDelete));
+        reg(16, SoundUi.button(p -> tile(p, Material.JUKEBOX, "<#F57AB0>", "category", l -> l
+                .wrap(text(p, "category.description")).addEmpty()
+                .add(text(p, "now", "value", step.source.toLowerCase(Locale.ROOT))).addEmpty()
+                .add(text(p, "category.cta"))), p -> StepPicker.sources(p, step, this::reopen)));
     }
 
-    private ItemStack soundButton(TuneStep step, Player player) {
-        Lore lore = new Lore();
-        lore.add(Strings.text(player, "sound.tune-note-menu.sound.description"));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.now", "value", SoundPicker.prettyName(step.sound)));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.sound.cta"));
-        return MenuStack.of(SoundIcons.iconFor(step.sound), MiniText.mm("<" + C_SOUND + ">" + Strings.text(player, "sound.tune-note-menu.sound.title")), lore);
+    private static ItemStack tile(Player player, Material icon, String color, String key, Function<Lore, Lore> body) {
+        return SoundUi.item(icon, color, text(player, key + ".title"), body.apply(new Lore()));
     }
 
-    private ItemStack pitchButton(TuneStep step, Player player) {
-        Lore lore = new Lore();
-        lore.add(Strings.text(player, "sound.tune-note-menu.pitch.description"));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.now-pitch", "note", Notes.nameFor(step.pitch), "pitch", trim(step.pitch)));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.pitch.pick-cta"));
-        lore.add(Strings.text(player, "sound.tune-note-menu.pitch.raw-cta"));
-        return MenuStack.of(Material.NOTE_BLOCK, MiniText.mm("<" + C_PITCH + ">" + Strings.text(player, "sound.tune-note-menu.pitch.title")), lore);
-    }
-
-    private ItemStack categoryButton(TuneStep step, Player player) {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text(player, "sound.tune-note-menu.category.description"));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.now", "value", step.source.toLowerCase(Locale.ROOT)));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.category.cta"));
-        return MenuStack.of(Material.JUKEBOX, MiniText.mm("<" + C_CATEGORY + ">" + Strings.text(player, "sound.tune-note-menu.category.title")), lore);
-    }
-
-    private ItemStack volumeButton(TuneStep step, Player player) {
-        Lore lore = new Lore();
-        lore.add(Strings.text(player, "sound.tune-note-menu.volume.description"));
-        lore.add(Strings.text(player, "sound.tune-note-menu.volume.range"));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.now", "value", trim(step.volume)));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.volume.cta"));
-        return MenuStack.of(Material.BELL, MiniText.mm("<" + C_VOLUME + ">" + Strings.text(player, "sound.tune-note-menu.volume.title")), lore);
-    }
-
-    private ItemStack delayButton(TuneStep step, Player player) {
-        Lore lore = new Lore();
-        lore.add(Strings.text(player, "sound.tune-note-menu.delay.description"));
-        lore.add(Strings.text(player, "sound.tune-note-menu.delay.explanation"));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.delay.current", "ticks", step.delay));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.delay.cta"));
-        return MenuStack.of(Material.CLOCK, MiniText.mm("<" + C_DELAY + ">" + Strings.text(player, "sound.tune-note-menu.delay.title")), lore);
-    }
-
-    private ItemStack previewButton(TuneStep step, Player player) {
-        Lore lore = new Lore();
-        lore.add(Strings.text(player, "sound.tune-note-menu.preview.description"));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.preview.cta"));
-        return MenuStack.of(Material.JUKEBOX, MiniText.mm("<" + C_PREVIEW + ">" + Strings.text(player, "sound.tune-note-menu.preview.title")), lore);
-    }
-
-    private ItemStack deleteButton(Player player) {
-        Lore lore = new Lore();
-        lore.add(Strings.text(player, "sound.tune-note-menu.delete.description"));
-        lore.addEmpty();
-        lore.add(Strings.text(player, "sound.tune-note-menu.delete.cta"));
-        return MenuStack.of(Material.TNT, MiniText.mm("<red>" + Strings.text(player, "sound.tune-note-menu.delete.title")), lore);
-    }
-
-    private void editRawPitch(Player player) {
-        TuneStep step = step();
-        if (step == null) {
-            back.accept(player);
-            return;
-        }
-        editNumber(player, Strings.text(player, "sound.tune-note-menu.prompt.pitch"), trim(step.pitch), text -> {
+    /** Prompts for a number; an unparsable or out-of-range entry plays the fail sound and changes nothing. */
+    private void editNumber(Player player, String key, String current, DoublePredicate valid, DoubleConsumer set) {
+        SignUX.display(player, SignUX.inputLines(text(player, "prompt." + key), text(player, "prompt.current", "value", current)), inputs -> {
             try {
-                float v = Float.parseFloat(text.trim());
-                if (v < 0.5f || v > 2.0f) {
+                double value = Double.parseDouble(inputs[0].trim());
+                if (!valid.test(value)) {
                     throw new NumberFormatException("out of range");
                 }
-                step.pitch = v;
+                set.accept(value);
                 SoundUi.confirm(player);
             } catch (NumberFormatException e) {
                 SoundUi.fail(player);
             }
-        });
-    }
-
-    private void editVolume(Player player) {
-        TuneStep step = step();
-        if (step == null) {
-            back.accept(player);
-            return;
-        }
-        editNumber(player, Strings.text(player, "sound.tune-note-menu.prompt.volume"), trim(step.volume), text -> {
-            try {
-                float v = Float.parseFloat(text.trim());
-                if (v <= 0f || v > 10f) {
-                    throw new NumberFormatException("out of range");
-                }
-                step.volume = v;
-                SoundUi.confirm(player);
-            } catch (NumberFormatException e) {
-                SoundUi.fail(player);
-            }
-        });
-    }
-
-    private void editDelay(Player player) {
-        TuneStep step = step();
-        if (step == null) {
-            back.accept(player);
-            return;
-        }
-        editNumber(player, Strings.text(player, "sound.tune-note-menu.prompt.delay"), String.valueOf(step.delay), text -> {
-            try {
-                int v = Integer.parseInt(text.trim());
-                if (v < 0 || v > 200) {
-                    throw new NumberFormatException("out of range");
-                }
-                step.delay = v;
-                SoundUi.confirm(player);
-            } catch (NumberFormatException e) {
-                SoundUi.fail(player);
-            }
-        });
-    }
-
-    private void confirmDelete(Player player) {
-        ItemStack question = MenuStack.of(Material.TNT,
-                MiniText.mm("<red>" + Strings.text(player, "sound.tune-note-menu.delete.question-title", "index", index + 1)),
-                new Lore().add(Strings.text(player, "sound.tune-note-menu.delete.question")));
-        new SoundConfirmMenu(Strings.text(player, "sound.tune-note-menu.delete.confirm-title"), question,
-                p -> {
-                    if (index >= 0 && index < tune.steps.size()) {
-                        tune.steps.remove(index);
-                    }
-                    SoundUi.confirm(p);
-                    back.accept(p);
-                },
-                this::reopen).display(player);
-    }
-
-    private void editNumber(Player player, String label, String current, Consumer<String> set) {
-        SignUX.display(player, SignUX.inputLines(label, Strings.text(player, "sound.tune-note-menu.prompt.current", "value", current)), inputs -> {
-            set.accept(inputs[0] == null ? "" : inputs[0]);
             reopen(player);
         });
     }
 
-    private void reopen(Player player) {
-        reload().display(player);
+    private void confirmDelete(Player player) {
+        new SoundConfirmMenu(text(player, "delete.confirm-title"), SoundUi.item(Material.TNT, "<red>",
+                text(player, "delete.question-title", "index", index + 1), new Lore().add(text(player, "delete.question"))), p -> {
+            if (index < tune.steps.size()) {
+                tune.steps.remove(index);
+            }
+            SoundUi.confirm(p);
+            back.accept(p);
+        }, this::reopen).display(player);
     }
 
-    private static String trim(double value) {
-        if (value == Math.rint(value) && !Double.isInfinite(value)) {
-            return String.valueOf((long) value);
-        }
-        return String.valueOf(Math.round(value * 1000.0) / 1000.0);
+    private void reopen(Player player) {
+        reload().display(player);
     }
 
     @Override

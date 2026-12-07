@@ -1,140 +1,111 @@
 package com.mythicmc.sandboxmc.sound;
 
-import com.mythicmc.sandboxmc.permission.Gates;
 import com.mythicmc.sandboxmc.SandboxServices;
 import com.mythicmc.sandboxmc.core.gui.ButtonClick;
 import com.mythicmc.sandboxmc.core.gui.ChestButton;
 import com.mythicmc.sandboxmc.core.gui.ChestMenu;
+import com.mythicmc.sandboxmc.core.gui.MenuGate;
 import com.mythicmc.sandboxmc.core.gui.layout.ChestLayouts;
 import com.mythicmc.sandboxmc.core.gui.pagination.MenuPagination;
-import com.mythicmc.sandboxmc.core.gui.signui.SignUX;
-import com.mythicmc.sandboxmc.core.gui.util.Lore;
-import com.mythicmc.sandboxmc.core.gui.util.MenuStack;
 import com.mythicmc.sandboxmc.core.gui.support.MiniText;
-import com.mythicmc.sandboxmc.engine.ActionInstance;
+import com.mythicmc.sandboxmc.core.gui.util.Lore;
 import com.mythicmc.sandboxmc.engine.preset.PresetLibrary;
-import com.mythicmc.sandboxmc.house.House;
 import com.mythicmc.sandboxmc.permission.Capability;
+import com.mythicmc.sandboxmc.permission.Gates;
+import com.mythicmc.sandboxmc.sound.SoundUi.Target;
 import com.mythicmc.sandboxmc.text.Strings;
-import com.mythicmc.sandboxmc.core.gui.MenuGate;
-import net.kyori.adventure.text.format.NamedTextColor;
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 /**
- * The Sound Studio composer: a live editor for one {@link Tune}, as a paginated list of notes; shift-click slides a note earlier or later.
- * The entry point picks the mode: PRESET ({@link #openNewPreset}, {@link #openEditPreset}) saves a one-action {@code play_tune} preset;
- * CHOOSE ({@link #openForChooser}) hands the tune back to a caller without saving.
+ * The Sound Studio composer: a paginated list of one {@link Tune}'s notes; shift-click slides a note earlier or later.
+ * Apply saves a one-action {@code play_tune} preset or hands the tune back to a caller.
  */
 public final class SoundStudioMenu extends ChestMenu {
 
-    private static final String C_NOTE = "#4FD6E0";
-    private static final String C_PREVIEW = "#FCCA56";
-    private static final String C_APPLY = "#2EE6A0";
-    private static final String C_ADD = "#3DDC84";
-    private static final String C_SAVE = "#F0B23D";
-
-    private enum Target { PRESET, CHOOSE }
+    private static final String KEYS = "sound.sound-studio";
 
     private final Tune tune;
     private final Target target;
-    private final String presetName;     // PRESET mode: existing tune preset to overwrite, or null = new
-    private final PresetLibrary library;
     private final Consumer<Player> back;
-    private final Consumer<Tune> onChosen;
-
     private final MenuPagination pagination = new MenuPagination(this, ChestLayouts.INSIDE);
 
     public static void openNewPreset(Player player, PresetLibrary library, Consumer<Player> back) {
-        new SoundStudioMenu(SoundCatalog.chime(), Target.PRESET, null, library, back, null).display(player);
+        new SoundStudioMenu(SoundCatalog.chime(), new Target.Preset(library, null), back).display(player);
     }
 
     public static void openEditPreset(Player player, PresetLibrary library, String name, Consumer<Player> back) {
-        List<ActionInstance> body = library.get(name);
-        Tune tune = (body != null && !body.isEmpty()) ? TuneActions.fromAction(body.get(0)) : new Tune();
-        new SoundStudioMenu(tune, Target.PRESET, name, library, back, null).display(player);
+        new SoundStudioMenu(SoundUi.tuneOf(library, name), new Target.Preset(library, name), back).display(player);
     }
 
-    /**
-     * Compose a tune on the fly for a caller; {@code seed} is copied (empty starts from a starter chime), Apply hands
-     * the result to {@code onChosen}. Also offers Save as a preset.
-     */
+    /** Composes a copy of {@code seed} (a starter chime when empty); Apply hands the result to {@code onChosen}. */
     public static void openForChooser(Player player, Tune seed, Consumer<Tune> onChosen, Consumer<Player> back) {
-        Tune start = (seed == null || seed.isEmpty()) ? SoundCatalog.chime() : seed.copy();
-        new SoundStudioMenu(start, Target.CHOOSE, null, null, back, onChosen).display(player);
+        Tune start = seed == null || seed.isEmpty() ? SoundCatalog.chime() : seed.copy();
+        new SoundStudioMenu(start, new Target.Choose(onChosen), back).display(player);
     }
 
-    private SoundStudioMenu(Tune tune, Target target, String presetName, PresetLibrary library,
-                            Consumer<Player> back, Consumer<Tune> onChosen) {
-        super(Strings.text("sound.sound-studio.title"));
+    private SoundStudioMenu(Tune tune, Target target, Consumer<Player> back) {
+        super(Strings.text(KEYS + ".title"));
         this.tune = tune;
         this.target = target;
-        this.presetName = presetName;
-        this.library = library;
         this.back = back;
-        this.onChosen = onChosen;
-        setTitleFunction(player -> pagination.titleWithPages(MiniText.mm(title(player))));
-    }
-
-    private String title(Player player) {
-        return (target == Target.PRESET && presetName != null)
-                ? Strings.text(player, "sound.sound-studio.tune-title", "name", presetName)
-                : Strings.text(player, "sound.sound-studio.title");
+        setTitleFunction(player -> pagination.titleWithPages(MiniText.mm(target instanceof Target.Preset(var _, var name)
+                && name != null ? Strings.text(player, KEYS + ".tune-title", "name", name) : Strings.text(player, KEYS + ".title"))));
     }
 
     @Override
     protected void registerButtons() {
-        List<Integer> indices = new ArrayList<>(tune.steps.size());
-        for (int i = 0; i < tune.steps.size(); i++) {
-            indices.add(i);
-        }
-        pagination.distribute(indices, (slot, index) -> new NoteButton(index), this::reg);
-
+        pagination.distribute(IntStream.range(0, tune.steps.size()).boxed().toList(), (slot, index) -> note(index), this::reg);
         // Add-note is a permanent control, not a content tile, so it stays reachable when a page is full.
-        reg(size.minus(7), new TunesMenu.ViewerButton(this::addButton, this::addNote));
-        reg(size.minus(6), new TunesMenu.ViewerButton(this::previewButton, this::preview));
-        reg(size.minus(2), new TunesMenu.ViewerButton(this::applyButton, this::apply));
-        if (target == Target.CHOOSE) {
-            reg(size.minus(1), new TunesMenu.ViewerButton(this::saveButton, this::saveToLibrary));
+        reg(size.minus(7), SoundUi.button(p -> tile(p, Material.NOTE_BLOCK, "<#3DDC84>", "add"), this::addNote));
+        reg(size.minus(6), SoundUi.button(p -> {
+            Lore lore = new Lore().add(Strings.text(p, KEYS + ".preview.description"))
+                    .add(Strings.text(p, KEYS + ".preview.duration", "count", tune.steps.size(), "duration",
+                            SoundUi.seconds(tune.durationTicks())));
+            return SoundUi.item(Material.JUKEBOX, "<#FCCA56>", Strings.text(p, KEYS + ".preview.title"),
+                    lore.addEmpty().add("<cta>" + Strings.text(p, KEYS + ".preview.cta")));
+        }, this::preview));
+        reg(size.minus(2), SoundUi.button(p -> SoundUi.item(Material.NETHER_STAR, "<#2EE6A0>", SoundUi.applyTitle(p, KEYS, target),
+                new Lore().wrap("<gray>" + SoundUi.applyDescription(p, KEYS, target)).addEmpty()
+                        .add("<cta>" + Strings.text(p, KEYS + ".apply.cta"))), this::apply));
+        if (target instanceof Target.Choose) {
+            reg(size.minus(1), SoundUi.button(p -> tile(p, Material.BOOK, "<#F0B23D>", "save"), this::saveToLibrary));
         }
-        reg(size.bottomCenter() - 1, SoundUi.back("Back", back));
+        reg(size.bottomCenter() - 1, SoundUi.back("back", back));
         reg(size.bottomCenter(), SoundUi.close());
     }
 
-    private final class NoteButton implements ChestButton {
-        private final int index;
+    private static ItemStack tile(Player player, Material icon, String color, String key) {
+        String at = KEYS + "." + key;
+        return SoundUi.item(icon, color, Strings.text(player, at + ".title"), new Lore().wrap(Strings.text(player, at + ".description"))
+                .addEmpty().add("<cta>" + Strings.text(player, at + ".cta")));
+    }
 
-        NoteButton(int index) {
-            this.index = index;
-        }
-
-        @Override
-        public void clickButton(Player player, ButtonClick click) {
-            if (click.isSneakClick()) {
-                move(player, index, click.isRightClick() ? index + 1 : index - 1);
-            } else if (!click.isRightClick()) {
-                new TuneNoteMenu(tune, index, SoundStudioMenu.this::reopen).display(player);
+    private ChestButton note(int index) {
+        return new ChestButton() {
+            @Override public ItemStack renderButton(Player player) {
+                TuneStep step = tune.steps.get(index);
+                Lore lore = new Lore().add("<gray>" + SoundPicker.prettyName(step.sound))
+                        .add(Strings.text(player, KEYS + ".note.volume-delay", "volume", SoundUi.trim(step.volume), "delay", step.delay))
+                        .addEmpty()
+                        .add("<cta>" + Strings.text(player, KEYS + ".note.edit-cta"))
+                        .add("<yellow>" + Strings.text(player, KEYS + ".note.move-cta"));
+                return SoundUi.item(SoundIcons.iconFor(step.sound), "<#4FD6E0>", Strings.text(player, KEYS + ".note.title",
+                        "index", index + 1, "note", Notes.nameFor(step.pitch)), lore);
             }
-        }
-
-        @Override
-        public ItemStack renderButton(Player player) {
-            TuneStep step = tune.steps.get(index);
-            Lore lore = new Lore();
-            lore.add("<gray>" + SoundPicker.prettyName(step.sound));
-            lore.add(Strings.text(player, "sound.sound-studio.note.volume-delay", "volume", trim(step.volume), "delay", step.delay));
-            lore.addEmpty();
-            lore.add("<cta>" + Strings.text(player, "sound.sound-studio.note.edit-cta"));
-            lore.add("<yellow>" + Strings.text(player, "sound.sound-studio.note.move-cta"));
-            return MenuStack.of(SoundIcons.iconFor(step.sound),
-                    MiniText.mm("<" + C_NOTE + ">" + Strings.text(player, "sound.sound-studio.note.title",
-                            "index", index + 1, "note", Notes.nameFor(step.pitch))), lore);
-        }
+            @Override public void clickButton(Player player, ButtonClick click) {
+                if (click.isSneakClick()) {
+                    move(player, index, click.isRightClick() ? index + 1 : index - 1);
+                } else if (!click.isRightClick()) {
+                    new TuneNoteMenu(tune, index, SoundStudioMenu.this::reopen).display(player);
+                }
+            }
+        };
     }
 
     private void move(Player player, int from, int to) {
@@ -142,51 +113,9 @@ public final class SoundStudioMenu extends ChestMenu {
             SoundUi.fail(player);
             return;
         }
-        TuneStep moved = tune.steps.remove(from);
-        tune.steps.add(to, moved);
+        tune.steps.add(to, tune.steps.remove(from));
         SoundUi.confirm(player);
         reopen(player);
-    }
-
-    private ItemStack addButton(Player player) {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text(player, "sound.sound-studio.add.description"));
-        lore.addEmpty();
-        lore.add("<cta>" + Strings.text(player, "sound.sound-studio.add.cta"));
-        return MenuStack.of(Material.NOTE_BLOCK, MiniText.mm("<" + C_ADD + ">" + Strings.text(player, "sound.sound-studio.add.title")), lore);
-    }
-
-    private ItemStack previewButton(Player player) {
-        Lore lore = new Lore();
-        lore.add(Strings.text(player, "sound.sound-studio.preview.description"));
-        lore.add(Strings.text(player, "sound.sound-studio.preview.duration", "count", tune.steps.size(), "duration", seconds(tune.durationTicks())));
-        lore.addEmpty();
-        lore.add("<cta>" + Strings.text(player, "sound.sound-studio.preview.cta"));
-        return MenuStack.of(Material.JUKEBOX, MiniText.mm("<" + C_PREVIEW + ">" + Strings.text(player, "sound.sound-studio.preview.title")), lore);
-    }
-
-    private ItemStack applyButton(Player player) {
-        String label = switch (target) {
-            case CHOOSE -> Strings.text(player, "sound.sound-studio.apply.use-title");
-            case PRESET -> presetName == null ? Strings.text(player, "sound.sound-studio.apply.save-title") : Strings.text(player, "sound.sound-studio.apply.save-changes-title");
-        };
-        String desc = switch (target) {
-            case CHOOSE -> Strings.text(player, "sound.sound-studio.apply.use-description");
-            case PRESET -> Strings.text(player, "sound.sound-studio.apply.save-description");
-        };
-        Lore lore = new Lore();
-        lore.wrap("<gray>" + desc);
-        lore.addEmpty();
-        lore.add("<cta>" + Strings.text(player, "sound.sound-studio.apply.cta"));
-        return MenuStack.of(Material.NETHER_STAR, MiniText.mm("<" + C_APPLY + ">" + label), lore);
-    }
-
-    private ItemStack saveButton(Player player) {
-        Lore lore = new Lore();
-        lore.wrap(Strings.text(player, "sound.sound-studio.save.description"));
-        lore.addEmpty();
-        lore.add("<cta>" + Strings.text(player, "sound.sound-studio.save.cta"));
-        return MenuStack.of(Material.BOOK, MiniText.mm("<" + C_SAVE + ">" + Strings.text(player, "sound.sound-studio.save.title")), lore);
     }
 
     private void addNote(Player player) {
@@ -200,106 +129,32 @@ public final class SoundStudioMenu extends ChestMenu {
             SoundUi.fail(player);
             return;
         }
-        // Sound plays with the inventory open, unlike the particle preview, so the studio stays up.
         TunePlayer.play(player, tune.copy());
     }
 
     private void apply(Player player) {
         if (tune.isEmpty()) {
             SoundUi.fail(player);
-            SoundUi.pitError(player, Strings.text(player, "sound.sound-studio.error.empty"));
+            SoundUi.pitError(player, Strings.text(player, KEYS + ".error.empty"));
             return;
         }
-        switch (target) {
-            case CHOOSE -> {
-                // The caller writes the tune onto the action's params and re-opens its screen, which replaces this one.
-                SoundUi.confirm(player);
-                if (onChosen != null) {
-                    onChosen.accept(tune.copy());
-                }
-            }
-            case PRESET -> savePreset(player);
-        }
+        SoundUi.apply(player, target, KEYS, tune.copy(), TuneActions.toAction(tune.copy()), back, this::reopen);
     }
 
-    private void savePreset(Player player) {
-        if (presetName != null) {
-            List<ActionInstance> body = library.get(presetName);
-            if (body != null) {
-                body.clear();
-                body.add(TuneActions.toAction(tune.copy()));
-                library.save();
-            }
-            SoundUi.confirm(player);
-            SoundUi.pit(player, NamedTextColor.LIGHT_PURPLE, Strings.text(player, "sound.sound-studio.saved-title"),
-                    Strings.text(player, "sound.sound-studio.saved", "name", presetName));
-            back.accept(player);
-            return;
-        }
-        promptSave(player, library, false);
-    }
-
-    /**
-     * CHOOSE mode: saves the tune as a preset in the player's primary library (house if they manage this sandbox, else
-     * personal), then re-opens.
-     */
+    /** Saves a chosen tune as a new preset in the player's first library (house if they manage this sandbox). */
     private void saveToLibrary(Player player) {
-        House house = SandboxServices.editableHouse(player, Capability.SCRIPTING);
-        List<PresetLibrary> libraries = SandboxServices.presets().librariesFor(player, house);
+        List<PresetLibrary> libraries = SandboxServices.presets()
+                .librariesFor(player, SandboxServices.editableHouse(player, Capability.SCRIPTING));
         if (libraries.isEmpty()) {
             SoundUi.fail(player);
             reopen(player);
             return;
         }
-        promptSave(player, libraries.get(0), true);
-    }
-
-    private void promptSave(Player player, PresetLibrary lib, boolean stayInStudio) {
-        SignUX.display(player, SignUX.inputLines(Strings.text(player, "sound.sound-studio.tune-name-prompt")), inputs -> {
-            String trimmed = inputs[0].trim();
-            if (trimmed.isEmpty()) {
-                SoundUi.fail(player);
-                reopen(player);
-                return;
-            }
-            if (lib.exists(trimmed)) {
-                SoundUi.fail(player);
-                SoundUi.pitError(player, Strings.text(player, "sound.sound-studio.error.name-exists", "name", trimmed));
-                reopen(player);
-                return;
-            }
-            List<ActionInstance> body = lib.create(trimmed);
-            if (body == null) {
-                SoundUi.fail(player);
-                reopen(player);
-                return;
-            }
-            body.add(TuneActions.toAction(tune.copy()));
-            lib.save();
-            SoundUi.confirm(player);
-            SoundUi.pit(player, NamedTextColor.LIGHT_PURPLE, Strings.text(player, "sound.sound-studio.saved-title"),
-                    Strings.text(player, "sound.sound-studio.saved-to-library", "name", trimmed, "library", lib.label()));
-            if (stayInStudio) {
-                reopen(player);
-            } else {
-                back.accept(player);
-            }
-        });
+        SoundUi.saveNew(player, libraries.getFirst(), KEYS, TuneActions.toAction(tune.copy()), this::reopen, this::reopen);
     }
 
     private void reopen(Player player) {
         reload().display(player);
-    }
-
-    private static String seconds(int ticks) {
-        return (Math.round(ticks / 20.0 * 10.0) / 10.0) + "s";
-    }
-
-    private static String trim(double value) {
-        if (value == Math.rint(value) && !Double.isInfinite(value)) {
-            return String.valueOf((long) value);
-        }
-        return String.valueOf(Math.round(value * 1000.0) / 1000.0);
     }
 
     @Override

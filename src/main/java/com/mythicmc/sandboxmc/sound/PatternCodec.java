@@ -5,9 +5,9 @@ import com.google.gson.JsonObject;
 import com.mythicmc.sandboxmc.engine.ActionInstance;
 
 /**
- * Writes the sequencer's grid as a {@code pattern} object beside the {@code notes} of a saved {@code play_tune} action, so re-opening
- * restores the channels, steps and tempo. The engine never reads it (PlayTuneAction takes the notes only), so a stale or missing grid
- * still plays as saved and just opens in the note editor. The notes are the truth; the grid is how they were written.
+ * Writes the sequencer's grid as a {@code pattern} object beside the {@code notes} of a saved {@code play_tune} action,
+ * so re-opening restores the channels, steps and tempo. The engine never reads it, so a stale or missing grid still
+ * plays as saved and just opens in the note editor.
  */
 public final class PatternCodec {
 
@@ -20,7 +20,6 @@ public final class PatternCodec {
         JsonObject json = new JsonObject();
         json.addProperty("bpm", pattern.bpm);
         json.addProperty("steps", pattern.steps);
-
         JsonArray channels = new JsonArray();
         for (PatternChannel channel : pattern.channels) {
             JsonObject row = new JsonObject();
@@ -43,17 +42,17 @@ public final class PatternCodec {
         return json;
     }
 
-    /** Best effort, like every other reader here: a malformed row is skipped, not fatal. */
+    /** Best effort: a non-object row is skipped, rows past {@link Pattern#MAX_CHANNELS} are dropped. */
     public static Pattern fromJson(JsonObject json) {
         Pattern pattern = new Pattern();
         if (json == null) {
             return pattern;
         }
         if (json.has("bpm")) {
-            pattern.bpm = clamp(json.get("bpm").getAsInt(), Pattern.MIN_BPM, Pattern.MAX_BPM);
+            pattern.bpm = Math.clamp(json.get("bpm").getAsInt(), Pattern.MIN_BPM, Pattern.MAX_BPM);
         }
         if (json.has("steps")) {
-            pattern.steps = clamp(json.get("steps").getAsInt(), Pattern.MIN_STEPS, Pattern.MAX_STEPS);
+            pattern.steps = Math.clamp(json.get("steps").getAsInt(), Pattern.MIN_STEPS, Pattern.MAX_STEPS);
         }
         if (!json.has("channels") || !json.get("channels").isJsonArray()) {
             return pattern;
@@ -74,14 +73,12 @@ public final class PatternCodec {
                 channel.volume = (float) row.get("volume").getAsDouble();
             }
             if (row.has("note")) {
-                channel.note = clamp(row.get("note").getAsInt(), 0, Notes.COUNT - 1);
+                channel.note = Math.clamp(row.get("note").getAsInt(), 0, Notes.COUNT - 1);
             }
             channel.muted = row.has("muted") && row.get("muted").getAsBoolean();
-            if (row.has("on")) {
-                String bits = row.get("on").getAsString();
-                for (int i = 0; i < bits.length() && i < channel.on.length; i++) {
-                    channel.on[i] = bits.charAt(i) == '1';
-                }
+            String bits = row.has("on") ? row.get("on").getAsString() : "";
+            for (int i = 0; i < Math.min(bits.length(), channel.on.length); i++) {
+                channel.on[i] = bits.charAt(i) == '1';
             }
             pattern.channels.add(channel);
         }
@@ -99,16 +96,12 @@ public final class PatternCodec {
         return new ActionInstance(TuneActions.TYPE, params);
     }
 
+    /** The stored grid, or null when the action has none (or an empty one). */
     public static Pattern read(ActionInstance action) {
-        if (action == null || action.params == null || !action.params.has(KEY)
-                || !action.params.get(KEY).isJsonObject()) {
+        if (action == null || action.params == null || !action.params.has(KEY) || !action.params.get(KEY).isJsonObject()) {
             return null;
         }
         Pattern pattern = fromJson(action.params.getAsJsonObject(KEY));
         return pattern.channels.isEmpty() ? null : pattern;
-    }
-
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
     }
 }
